@@ -21,7 +21,7 @@ from . import (
 from .errors import RykoError, RykoInputError, RykoUnknownOpError
 from .receipts import RykoReceipt
 
-RYKO_VERSION = "0.22.0"
+RYKO_VERSION = "0.22.1"
 
 
 @dataclass(frozen=True)

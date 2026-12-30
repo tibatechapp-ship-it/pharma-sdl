@@ -153,12 +153,21 @@ class SparkEvidenceClient:
                     f"Evidence hit #{i} lacks a valid pmid — contract violated",
                 )
             year = item.get("pub_year")
+            try:
+                score = float(item.get("score") or 0.0)
+            except (TypeError, ValueError) as exc:
+                # درجة غير رقمية تفسد الترتيب لو هُوّنت إلى صفر بصمت — رفض صادق
+                raise EvidenceError(
+                    f"نتيجة أدبية #{i} تحمل درجة غير رقمية ({item.get('score')!r}) — عقد مخرق",
+                    f"Evidence hit #{i} carries a non-numeric score "
+                    f"({item.get('score')!r}) — contract violated",
+                ) from exc
             hits.append(
                 EvidenceHit(
                     pmid=str(item["pmid"]).strip(),
                     title=str(item.get("title") or ""),
                     abstract=str(item.get("abstract") or ""),
-                    score=float(item.get("score") or 0.0),
+                    score=score,
                     journal=str(item.get("journal") or ""),
                     pub_year=int(year) if isinstance(year, (int, float)) else None,
                     doi=str(item.get("doi") or ""),

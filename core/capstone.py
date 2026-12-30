@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import io
+import json
 import math
 import random
 from dataclasses import dataclass, field
@@ -40,6 +41,12 @@ TMAX_H = math.log(KA / KE) / (KA - KE)
 # عتبات ADME
 LIPINSKI = {"mw": 500.0, "logp": 5.0, "hbd": 5, "hba": 10}
 VEBER = {"tpsa": 140.0, "rotb": 10}
+
+# مستهدف تقرير Capstone — مصدر وحيد للاسم في العنوان ولاستعلام الأدلة
+# الأدبية (ADR-0019): تغيير المستهدف هنا يغيّر العنوان والاستعلام معاً،
+# فلا ينزلق استعلام الأدلة عن عنوان التقرير أبداً (تعديل v0.22.1).
+TARGET_NAME = "SARS-CoV-2 Mpro"
+EVIDENCE_QUERY = f"{TARGET_NAME} inhibitor"
 
 # قرار الجرعة (mg لكل 12 ساعة)
 DOSE_BANDS = [
@@ -261,7 +268,7 @@ def _receipt_value_str(value: object) -> str:
 
 def build_markdown_report(
     res: PipelineResult,
-    target_name: str = "SARS-CoV-2 Mpro",
+    target_name: str = TARGET_NAME,
     ryko_receipts: list[dict] | None = None,
     evidence_receipts: list[dict] | None = None,
 ) -> str:
@@ -360,7 +367,10 @@ def build_markdown_report(
             "",
         ]
         for e in evidence_receipts:
-            lines.append(f"> «{e.get('quote')}» — PMID {e.get('pmid')}")
+            # الأسطر المتعددة داخل الاقتباس تبقى حرفية كما وردت — علامة >
+            # التالية (>) تكمل الاقتباس البصري فقط ولا تعدّل النص المخزَّن.
+            quote = str(e.get("quote") or "").replace("\n", "\n> ")
+            lines.append(f"> «{quote}» — PMID {e.get('pmid')}")
         lines += [
             "",
             (
@@ -369,6 +379,27 @@ def build_markdown_report(
                 "(`spark verify-evidence`). المراسي عينة استرجاع آلية — ليست مراجعة بشرية "
                 "منهجية ولا دليلاً على فعالية."
             ),
+        ]
+    if ryko_receipts or evidence_receipts:
+        # ملحق التحقق (v0.22.1): JSON الإيصالات كاملاً داخل الوثيقة نفسها —
+        # إعادة اشتقاق البصمات صارت ممكنة من المطبوع بلا أي ملف خارجي.
+        appendix = {
+            "ryko": ryko_receipts or [],
+            "evidence": evidence_receipts or [],
+        }
+        lines += [
+            "",
+            "## ملحق التحقق — الإيصالات كاملة (JSON)",
+            "",
+            (
+                "أعد اشتقاق البصمات من الحقول نفسها: "
+                "`RykoReceipt.verify_stored` / `EvidenceReceipt.verify_stored` — "
+                "أي حرف معدّل في القيمة أو الاقتباس أو المصدر يُكشف فوراً."
+            ),
+            "",
+            "```json",
+            json.dumps(appendix, ensure_ascii=False, indent=2),
+            "```",
         ]
     lines += [
         "",
@@ -390,7 +421,7 @@ def shape_arabic(text: str) -> str:
 
 def build_pdf_report(
     res: PipelineResult,
-    target_name: str = "SARS-CoV-2 Mpro",
+    target_name: str = TARGET_NAME,
     ryko_receipts: list[dict] | None = None,
     evidence_receipts: list[dict] | None = None,
 ) -> bytes | None:

@@ -85,18 +85,21 @@ class EvidenceReceipt:
 
 
 def clip_quote(text: str, limit: int = MAX_QUOTE_CHARS) -> str:
-    """اقتطاع بادئة حرفية عند حد كلمة — بلا إضافة أي حرف إلى النص.
+    """اقتطاع جزء حرفي عند حد كلمة — بلا أي تعديل داخل النص.
 
     الحتمية الحرفية شرط التحقق: ما يُخزَّن في الإيصال يجب أن يكون
-    substring فعلياً من الملخص كي يتحقق ضده SPARK لاحقاً.
+    substring فعلياً من النص **كما ورد عبر السلك** — تجريد المسافات
+    الطرفية وحدها مسموح. تطبيع الأسطر والمسافات الداخلية ممنوع:
+    كان يفصل الاقتباس المخزَّن عن سجل المصدر فتفشل مطابقة substring
+    في `spark verify-evidence` على أي ملخص متعدد الأسطر (تعديل v0.22.1).
     """
-    flat = " ".join(text.split())
-    if len(flat) <= limit:
-        return flat
-    cut = flat[:limit]
+    raw = text.strip()  # الأطراف وحدها — الداخل لا يُمس
+    if len(raw) <= limit:
+        return raw
+    cut = raw[:limit]
     if " " in cut:
         cut = cut[: cut.rfind(" ")]
-    return cut.strip()
+    return cut.rstrip()
 
 
 def receipts_for_hits(

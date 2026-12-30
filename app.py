@@ -960,9 +960,10 @@ with g_reports[0]:
                     with (_cr1 if _ci_ == 0 else _cr2):
                         _render_ryko_receipt(_rd_c)
 
-            # ── المراسي الأدبية (ADR-0019): أدلة PubMed للمرشح الأول عبر SPARK ──
+            # ── المراسي الأدبية (ADR-0019): أدلة PubMed لمستهدف التقرير عبر SPARK ──
             # الطبقة اختيارية قابلة للحقن: غير مهيأة = غياب معلن، لا اقتباس مختلق.
             ev_stored: list[dict] = []
+            from core.capstone import EVIDENCE_QUERY
             from pharma_sdl.errors import EvidenceError
             from pharma_sdl.evidence import default_client, receipts_for_hits
             from pharma_sdl.evidence.receipts import stored as evidence_stored
@@ -971,13 +972,14 @@ with g_reports[0]:
             if _ev_client is None:
                 st.caption(
                     "🔗 طبقة الأدلة الأدبية غير مهيأة — اضبط PHARMA_SDL_SPARK_ENDPOINT "
-                    "(خادم SPARK) لتظهر هنا مراسٍ أدبية للمرشح الأول وتُرفق بالتقارير."
+                    "(خادم SPARK) لتظهر هنا مراسٍ أدبية لمستهدف التقرير وتُرفق بالتقارير."
                 )
             elif valid.empty:
                 st.caption("📚 لا مرشح — لا استعلام أدبي.")
             else:
-                # استعلام المرشح الأول — يطابق target_name الافتراضي للتقرير.
-                _ev_query = "SARS-CoV-2 Mpro inhibitor"
+                # استعلام مشتق من ثابت المستهدف الواحد (core/capstone) — يطابق
+                # عنوان التقرير حصراً: المراسي على المستهدف لا على جزيء المرشح.
+                _ev_query = EVIDENCE_QUERY
                 try:
                     _ev_hits = _ev_client.search(_ev_query, limit=3)
                     ev_stored = evidence_stored(receipts_for_hits(_ev_query, _ev_hits))
@@ -986,8 +988,8 @@ with g_reports[0]:
                     st.warning(f"⚠️ طبقة الأدلة فشلت: {_ev_err.message_ar} — التقارير بلا مراسٍ أدبية.")
                 if ev_stored:
                     st.caption(
-                        f"📚 {len(ev_stored)} مرساة أدبية من فهرس SPARK — PMID + اقتباس "
-                        "حرفي + بصمة SHA-256؛ التحقق ضد المصدر الأصلي عبر "
+                        f"📚 {len(ev_stored)} مرساة أدبية لمستهدف التقرير من فهرس SPARK — "
+                        "PMID + اقتباس حرفي + بصمة SHA-256؛ التحقق ضد المصدر الأصلي عبر "
                         "`spark verify-evidence`. عينة استرجاع آلية لا مراجعة بشرية."
                     )
                     for _ev in ev_stored:

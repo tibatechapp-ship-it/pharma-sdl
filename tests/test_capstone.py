@@ -313,3 +313,56 @@ def test_pdf_report_embeds_evidence_anchors(library, model):
     assert pdf[:4] == b"%PDF"
     base = build_pdf_report(res) or b""
     assert len(pdf) > len(base)  # جدول المراسي زاد المستند
+
+
+def test_markdown_report_appendix_self_verifies(library, model):
+    """v0.22.1: ملحق التحقق — بصمات كاملة داخل الوثيقة وتتحقق دون اتصال منها."""
+    import json as _json
+
+    from pharma_sdl.evidence import EvidenceReceipt
+    from pharma_sdl.ryko.decision_bridge import receipts_for_candidate
+    from pharma_sdl.ryko.decision_bridge import stored as ryko_stored
+    from pharma_sdl.ryko.receipts import RykoReceipt
+
+    res = run_pipeline(library, dose_mg=300, source="اختبار", model=model)
+    valid = res.top.dropna(subset=["pic50"])
+    ryko = ryko_stored(
+        receipts_for_candidate(
+            pic50=float(valid.iloc[0].pic50),
+            conc_nm=float(c90_nm(float(valid.iloc[0].pic50))),
+        )
+    )
+    ev = _evidence_stored()
+    md = build_markdown_report(res, ryko_receipts=ryko, evidence_receipts=ev)
+
+    # البصمة كاملة (64 حرفاً) داخل الوثيقة — لا 12 حرفاً مبتورة
+    assert ev[0]["digest"] in md and ryko[0]["digest"] in md
+    # الملحق يُفكَّك من نص التقرير نفسه ويُتحقق دون اتصال — الوثيقة مكتفية بذاتها
+    payload = _json.loads(md.split("```json", 1)[1].split("```", 1)[0])
+    assert all(EvidenceReceipt.verify_stored(e) for e in payload["evidence"])
+    assert all(RykoReceipt.verify_stored(r) for r in payload["ryko"])
+
+
+def test_markdown_report_multiline_quote_stays_verbatim(library, model):
+    """v0.22.1: اقتباس متعدد الأسطر — العرض يكمل الاقتباس البصري والنص الحرفي محفوظ."""
+    from pharma_sdl.evidence import EvidenceReceipt
+    from pharma_sdl.evidence.receipts import stored as evidence_stored
+
+    res = run_pipeline(library, dose_mg=300, source="اختبار", model=model)
+    ev = evidence_stored(
+        [
+            EvidenceReceipt(
+                query="q",
+                pmid="1",
+                title="t",
+                journal="j",
+                pub_year=2024,
+                quote="first line\nsecond line",
+            )
+        ]
+    )
+    md = build_markdown_report(res, evidence_receipts=ev)
+    # الأسطر الداخلية تبقى حرفية، وعلامة > التالية تكمل الاقتباس البصري فقط
+    assert "> «first line\n> second line»" in md
+    # النص الحرفي الكامل محفوظ في ملحق JSON بصيغة هروب json للأسطر
+    assert '"first line\\nsecond line"' in md

@@ -149,6 +149,18 @@ class TestSearchContract:
         with pytest.raises(EvidenceError, match="pmid"):
             self._client(transport).search("Mpro")
 
+    def test_non_numeric_score_is_honest_contract_error(self):
+        """v0.22.1: درجة غير رقمية تفسد الترتيب — رفض صادق ثنائي اللغة لا ValueError خام."""
+        def transport(method, url, headers, body):
+            return _ok_response(
+                [{"pmid": "1", "title": "t", "abstract": "a", "score": "not-a-number"}]
+            )
+
+        with pytest.raises(EvidenceError) as err:
+            self._client(transport).search("Mpro")
+        assert "not-a-number" in str(err.value)
+        assert "score" in err.value.message_en  # رسالة إنجليزية كاملة — ثنائية اللغة
+
     def test_empty_query_refuses(self):
         def transport(method, url, headers, body):  # pragma: no cover — لا يُستدعى
             return _ok_response([])
@@ -207,6 +219,17 @@ class TestReceipts:
         cut = clip_quote(flat, 50)
         assert flat.startswith(cut)  # بادئة حرفية — لا حرف مضاف
         assert len(cut) <= 50
+
+    def test_quote_is_verbatim_substring_with_irregular_whitespace(self):
+        """v0.22.1: نص خام متعدد الأسطر — substring حرفي بلا تطبيع داخلي.
+
+        كان التطبيع (`" ".join(split())`) يفصل الاقتباس المخزَّن عن نص
+        السجل الخام، فتنكسر مطابقة substring في spark verify-evidence.
+        """
+        raw = "SARS-CoV-2  main protease\n\nremains\tvalidated."
+        q = clip_quote(raw)
+        assert q in raw  # قابل للمطابقة الحرفية ضد المصدر
+        assert "\n" in q and "\t" in q  # الأسطر والجدولات تُخزَّن كما وردت
 
     def test_receipts_for_hits_falls_back_to_title_then_skips(self):
         recs = receipts_for_hits("q", self._hits())
