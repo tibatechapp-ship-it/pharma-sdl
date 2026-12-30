@@ -59,10 +59,13 @@ def _forward_transport(gw_client: TestClient):
 
     def transport(method: str, url: str, headers: dict, body: bytes | None):
         parsed = urlparse(url)
+        # Content-Type يُمرَّر كما أرسله العميل: FastAPI 0.170+ (pydantic الجديد)
+        # لم يعد يفسّر الجسم JSON بلا ترويسة صريحة — والعميل الحقيقي يرسلها
+        # دائماً، فحذفها كان يحاكي HTTP بشكل غير أمين (422 زائف).
         fwd_headers = {
             k: v
             for k, v in headers.items()
-            if k.lower() not in {"content-type", "accept", "content-length", "host"}
+            if k.lower() not in {"accept", "content-length", "host"}
         }
         resp = gw_client.request(method, parsed.path, content=body, headers=fwd_headers)
         return resp.status_code, resp.content

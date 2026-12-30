@@ -15,7 +15,10 @@ def engine():
 
 def test_stats_honest_counts(engine):
     s = engine.stats()
-    assert s["version"] == RYKO_VERSION == "0.20.0"
+    # لا تثبيت حرفي للإصدار: حارس test_ryko_version_matches_pyproject يقيد
+    # RYKO_VERSION بمصدر الحقيقة (pyproject) — القيمة الحرفية هنا كانت
+    # تسمح بانجراف صامت عند كل ترقية إصدار.
+    assert s["version"] == RYKO_VERSION
     assert s["modules"] == 6
     assert s["operations"] == sum(len(o) for o in OPS.values())
     assert s["operations"] >= 44

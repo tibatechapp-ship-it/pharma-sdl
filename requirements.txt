@@ -1,21 +1,23 @@
 # Pharma SDL — اعتماديات مثبَّتة بدقة (Hardening P1-1).
-# الإصدارات مطابقة للبيئة المتحقق منها (Python 3.12، كل الاختبارات 130+ خضراء).
+# الإصدارات مطابقة للبيئة المتحقق منها (Python 3.12) — تحديث شامل 2026-12-30 (v0.21.0).
 # لإعادة التوليد بعد ترقية مدروسة:  pip freeze | grep -E "^(streamlit|numpy|...)"
-streamlit==1.66.1
-numpy==2.1.3
-pandas==2.2.3
-scikit-learn==1.9.1
-scipy==1.14.1
-plotly==6.5.2
-rdkit==2026.9.1
+streamlit==1.69.0
+numpy==2.6.0
+pandas==3.1.2
+scikit-learn==1.10.0
+scipy==1.18.1
+plotly==7.3.0
+rdkit==2026.9.3
 requests==2.34.2  # bump أمني 2026-10-30: PYSEC-2026-2275 (الإصلاح: 2.33.0)
-reportlab==4.4.9
-arabic-reshaper==3.0.1
-python-bidi==0.6.12
+reportlab==5.2.0
+arabic-reshaper==3.1.0
+python-bidi==0.7.0
+# vina 1.2.7 هو أحدث إصدار على PyPI وعجلاته تتوقف عند cp312 —
+# لهذا يبقى runtime على Python 3.12 حتى يتوفر بناء أحدث (قيد موثق في ADR-0018).
 vina==1.2.7
-meeko==0.8.0
+meeko==0.9.0
 gemmi==0.7.5
 
 # ── منصة API-First (v0.2.0) ──
-fastapi==0.128.0
-uvicorn==0.44.0
+fastapi==0.170.6
+uvicorn==0.58.0

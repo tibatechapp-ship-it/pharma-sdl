@@ -1,9 +1,9 @@
-# أدوات التطوير — مثبَّتة بدقة (Hardening P1-1).
+# أدوات التطوير — مثبَّتة بدقة (Hardening P1-1) — تحديث شامل 2026-12-30 (v0.21.0).
 # ملاحظة: pytest-cov 7 يجلب coverage>=7.10 — .coveragerc يعتمد صيغها.
 pytest==9.2.0
 pytest-cov==7.1.0
-ruff==0.17.3
-httpx==0.28.1  # TestClient لاختبارات واجهة الـAPI
-pyyaml==6.0.3  # P16: اختبارات التحصين تقرأ docker-compose.yml و workflows بصيغة YAML
-psycopg[binary]==3.3.7  # P3: اختبارات المخازن الحية فوق PostgreSQL (pgserver)
+ruff==0.17.8
+httpx==0.29.0  # TestClient لاختبارات واجهة الـAPI
+pyyaml==6.0.5  # P16: اختبارات التحصين تقرأ docker-compose.yml و workflows بصيغة YAML
+psycopg[binary]==3.3.11  # P3: اختبارات المخازن الحية فوق PostgreSQL (pgserver)
 pgserver==0.1.4  # P3: خادم PostgreSQL مضمّن للاختبارات — لا mocks

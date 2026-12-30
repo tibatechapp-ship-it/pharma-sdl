@@ -17,7 +17,7 @@
   <a href=".github/workflows/platform.yml"><img src="https://github.com/tibatechapp-ship-it/pharma-sdl/actions/workflows/platform.yml/badge.svg" alt="Platform API"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white" alt="Python 3.11 | 3.12">
-  <img src="https://img.shields.io/badge/API-v0.20.0-009688?logo=fastapi&logoColor=white" alt="إصدار المنصة 0.20.0 — واجهة API مبنية بFastAPI">
+  <img src="https://img.shields.io/badge/API-v0.21.0-009688?logo=fastapi&logoColor=white" alt="إصدار المنصة 0.21.0 — واجهة API مبنية بFastAPI">
 </p>
 
 **Pharma SDL** من إنتاج **Vixona Technologies** — استوديو هندسة ذكاء اصطناعي. للاستفسار التجاري أو التكامل أو الدعم: [vixonasupport@gmail.com](mailto:vixonasupport@gmail.com?subject=%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%D8%A9%20Pharma%20SDL).
@@ -121,6 +121,7 @@ curl -s "localhost:8000/api/v1/screening/runs/<job_id>/report?lang=ar"
 | اتساق | v0.18.3 | ضبط شارة الإصدار الحية + حارسا اتساق للهبوط وREADME | [CHANGELOG](CHANGELOG.md) |
 | Ryko | v0.19.0 | العقل العلمي: 6 وحدات/43 عملية بإيصالات قابلة للتحقق (P19) | [الخطة](docs/ryko/RYKO-MASTER-PLAN.md) |
 | P20 | v0.20.0 | Ryko على الواجهة: تبويب بصري بإيصالات + جسر سلسلة القرار + تقارير PDF تحمل البصمات | [الخطة](docs/ryko/RYKO-MASTER-PLAN.md) |
+| عصرنة | v0.21.0 | تحديث شامل للاعتماديات (pandas 3، plotly 7، reportlab 5، fastapi 0.170) + قيد runtime موثق | [ADR-0018](docs/adr/ADR-0018-python-312-vina-wheel-constraint.md) |
 
 ---
 

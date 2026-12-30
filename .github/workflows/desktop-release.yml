@@ -28,7 +28,7 @@ jobs:
       # resolved") فيفشل البناء على كل الأنظمة عند أي وسم إصدار.
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Install dependencies
         working-directory: desktop-build
