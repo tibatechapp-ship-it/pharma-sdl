@@ -248,3 +248,68 @@ def test_tmax_positive_and_between_ka_ke_curves():
     lhs = KE * math.exp(-KE * TMAX_H)
     rhs = KA * math.exp(-KA * TMAX_H)
     assert lhs == pytest.approx(rhs, rel=1e-6)
+
+
+# ═══════════════ المراسي الأدبية (ADR-0019) ═══════════════
+
+
+def _evidence_stored() -> list[dict]:
+    """مراسٍ مُصنَّعة بعقد الإيصال الحقيقي — التقرير يطبع ما يُمرَّر له."""
+    from pharma_sdl.evidence import EvidenceReceipt
+    from pharma_sdl.evidence.receipts import stored
+
+    return stored(
+        [
+            EvidenceReceipt(
+                query="SARS-CoV-2 Mpro inhibitor",
+                pmid="39106202",
+                title="Nirmatrelvir resistance mapping in SARS-CoV-2 Mpro",
+                journal="Nature",
+                pub_year=2024,
+                quote="The main protease remains a validated antiviral target.",
+            )
+        ]
+    )
+
+
+def test_markdown_report_renders_evidence_anchors(library, model):
+    """ADR-0019: القسم يظهر مع المراسي — PMID وبصمة وتحذير الحدود معاً."""
+    res = run_pipeline(library, dose_mg=300, source="اختبار", model=model)
+    md = build_markdown_report(res, evidence_receipts=_evidence_stored())
+    assert "المراسي الأدبية" in md
+    assert "39106202" in md
+    assert "pubmed.ncbi.nlm.nih.gov/39106202" in md  # رابط المصدر
+    assert "The main protease remains a validated antiviral target." in md  # اقتباس حرفي
+    assert "spark verify-evidence" in md  # تعليمة التحقق ضد المصدر
+    assert "عينة استرجاع آلية" in md  # حدود الصدق معلنة
+
+
+def test_markdown_report_without_evidence_has_no_section(library, model):
+    """الغياب معلن: بلا مراسٍ لا قسم أدبي — لا هيكل فارغ ولا عنوان كاذب."""
+    res = run_pipeline(library, dose_mg=300, source="اختبار", model=model)
+    md = build_markdown_report(res)
+    assert "المراسي الأدبية" not in md
+
+
+def test_markdown_report_evidence_receipts_verify_offline(library, model):
+    """بصمات ما يُرفق بالتقرير تتحقق دون اتصال — والتلاعب يُكشف."""
+    from pharma_sdl.evidence import EvidenceReceipt
+
+    res = run_pipeline(library, dose_mg=300, source="اختبار", model=model)
+    ev = _evidence_stored()
+    md = build_markdown_report(res, evidence_receipts=ev)
+    assert all(EvidenceReceipt.verify_stored(e) for e in ev)
+    tampered = {**ev[0], "quote": "altered quote"}
+    assert not EvidenceReceipt.verify_stored(tampered)
+    assert "altered quote" not in md  # التقرير طبع النص الأصلي لا المُعدَّل
+
+
+def test_pdf_report_embeds_evidence_anchors(library, model):
+    """ADR-0019: تقرير PDF يحمل جدول المراسي — PMID داخل المستند المنشور."""
+    res = run_pipeline(library, dose_mg=300, source="اختبار", model=model)
+    pdf = build_pdf_report(res, evidence_receipts=_evidence_stored())
+    if pdf is None:
+        pytest.skip("reportlab غير متاح")
+    assert pdf[:4] == b"%PDF"
+    base = build_pdf_report(res) or b""
+    assert len(pdf) > len(base)  # جدول المراسي زاد المستند

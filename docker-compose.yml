@@ -1,4 +1,4 @@
-# Pharma SDL v0.21.0 — خدمات المنصة + PostgreSQL الاختياري (P3) بحوكمة نشر صادقة (P16):
+# Pharma SDL v0.22.0 — خدمات المنصة + PostgreSQL الاختياري (P3) بحوكمة نشر صادقة (P16):
 #   api       : بوابة المنصة API-First (FastAPI/Uvicorn) — OpenAPI على /docs (تطوير: sqlite)
 #   dashboard : لوحة Streamlit التعليمية القائمة (تبقى تعمل كما هي)
 #   postgres  : خلفية التخزين الحية (P3) — تُفعَّل بملف التعريف "pg" فقط
@@ -16,12 +16,15 @@
 services:
   api:
     build: .
-    image: pharma-sdl:${PHARMA_SDL_IMAGE_TAG:-0.21.0}
+    image: pharma-sdl:${PHARMA_SDL_IMAGE_TAG:-0.22.0}
     ports:
       - "8000:8000"
     environment:
       PHARMA_SDL_ENGINE_FALLBACK: "1"
       PHARMA_SDL_BOLTZ2_ENDPOINT: ${PHARMA_SDL_BOLTZ2_ENDPOINT:-}
+      # ── ADR-0019: طبقة الأدلة الأدبية — خادم SPARK قابل للحقن (فارغ = غياب معلن) ──
+      PHARMA_SDL_SPARK_ENDPOINT: ${PHARMA_SDL_SPARK_ENDPOINT:-}
+      PHARMA_SDL_SPARK_TOKEN: ${PHARMA_SDL_SPARK_TOKEN:-}
       # ── P2/P16: المصادقة ووضع العرض والمهام الدائمة ──
       # مفاتيح API بصيغة id:key:role — فارغ = وضع مفتوح (development فقط!
       # الإنتاج يرفض الإقلاع بلا مفاتيح — بوابة create_app في P16).
@@ -47,13 +50,15 @@ services:
 
   api-pg:
     build: .
-    image: pharma-sdl:${PHARMA_SDL_IMAGE_TAG:-0.21.0}
+    image: pharma-sdl:${PHARMA_SDL_IMAGE_TAG:-0.22.0}
     profiles: ["pg"]
     ports:
       - "8001:8000"
     environment:
       PHARMA_SDL_ENGINE_FALLBACK: "1"
       PHARMA_SDL_BOLTZ2_ENDPOINT: ${PHARMA_SDL_BOLTZ2_ENDPOINT:-}
+      PHARMA_SDL_SPARK_ENDPOINT: ${PHARMA_SDL_SPARK_ENDPOINT:-}
+      PHARMA_SDL_SPARK_TOKEN: ${PHARMA_SDL_SPARK_TOKEN:-}
       PHARMA_SDL_ENV: ${PHARMA_SDL_ENV:-development}
       PHARMA_SDL_API_KEYS: ${PHARMA_SDL_API_KEYS:-}
       PHARMA_SDL_DEMO_MODE: ${PHARMA_SDL_DEMO_MODE:-"0"}
@@ -76,7 +81,7 @@ services:
     restart: unless-stopped
 
   dashboard:
-    image: pharma-sdl:${PHARMA_SDL_IMAGE_TAG:-0.21.0}
+    image: pharma-sdl:${PHARMA_SDL_IMAGE_TAG:-0.22.0}
     build: .
     command: streamlit run app.py --server.port 8501 --server.address 0.0.0.0 --server.headless true
     ports:

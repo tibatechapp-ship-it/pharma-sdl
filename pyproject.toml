@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pharma-sdl"
-version = "0.21.0"
+version = "0.22.0"
 description = "Pharma SDL — Arabic-first, API-First drug-discovery platform (curation → screening → affinity → lab → report)"
 readme = "README.md"
 license = { text = "MIT" }
@@ -83,6 +83,7 @@ packages = [
     "pharma_sdl.chemistry",
     "pharma_sdl.curation",
     "pharma_sdl.engines",
+    "pharma_sdl.evidence",
     "pharma_sdl.experiments",
     "pharma_sdl.jobs",
     "pharma_sdl.lab",

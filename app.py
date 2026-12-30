@@ -960,15 +960,58 @@ with g_reports[0]:
                     with (_cr1 if _ci_ == 0 else _cr2):
                         _render_ryko_receipt(_rd_c)
 
+            # ── المراسي الأدبية (ADR-0019): أدلة PubMed للمرشح الأول عبر SPARK ──
+            # الطبقة اختيارية قابلة للحقن: غير مهيأة = غياب معلن، لا اقتباس مختلق.
+            ev_stored: list[dict] = []
+            from pharma_sdl.errors import EvidenceError
+            from pharma_sdl.evidence import default_client, receipts_for_hits
+            from pharma_sdl.evidence.receipts import stored as evidence_stored
+
+            _ev_client = default_client()
+            if _ev_client is None:
+                st.caption(
+                    "🔗 طبقة الأدلة الأدبية غير مهيأة — اضبط PHARMA_SDL_SPARK_ENDPOINT "
+                    "(خادم SPARK) لتظهر هنا مراسٍ أدبية للمرشح الأول وتُرفق بالتقارير."
+                )
+            elif valid.empty:
+                st.caption("📚 لا مرشح — لا استعلام أدبي.")
+            else:
+                # استعلام المرشح الأول — يطابق target_name الافتراضي للتقرير.
+                _ev_query = "SARS-CoV-2 Mpro inhibitor"
+                try:
+                    _ev_hits = _ev_client.search(_ev_query, limit=3)
+                    ev_stored = evidence_stored(receipts_for_hits(_ev_query, _ev_hits))
+                except EvidenceError as _ev_err:
+                    # فشل العقد صادق على الشاشة — التقرير يكمل بلا مراسٍ (طبقة اختيارية)
+                    st.warning(f"⚠️ طبقة الأدلة فشلت: {_ev_err.message_ar} — التقارير بلا مراسٍ أدبية.")
+                if ev_stored:
+                    st.caption(
+                        f"📚 {len(ev_stored)} مرساة أدبية من فهرس SPARK — PMID + اقتباس "
+                        "حرفي + بصمة SHA-256؛ التحقق ضد المصدر الأصلي عبر "
+                        "`spark verify-evidence`. عينة استرجاع آلية لا مراجعة بشرية."
+                    )
+                    for _ev in ev_stored:
+                        _yr = _ev.get("pub_year") or "—"
+                        st.markdown(
+                            f"- **PMID {_ev.get('pmid')}** ({_yr}) — "
+                            f"{str(_ev.get('title'))[:90]} · `{str(_ev.get('digest'))[:12]}…`"
+                        )
+                elif _ev_client.available():
+                    st.caption("📚 لا نتائج أدبية لهذا الاستعلام في الفهرس — غياب معلن لا اقتباس مختلق.")
+
             # ── التقارير ──
             st.markdown("#### 📄 التقارير")
             d1, d2 = st.columns(2)
-            md = build_markdown_report(res, ryko_receipts=cap_stored or None)
+            md = build_markdown_report(
+                res, ryko_receipts=cap_stored or None, evidence_receipts=ev_stored or None
+            )
             d1.download_button(
                 "⬇️ تقرير Markdown", md, file_name="capstone_report.md",
                 mime="text/markdown", key="cap_md", width="stretch",
             )
-            pdf = build_pdf_report(res, ryko_receipts=cap_stored or None)
+            pdf = build_pdf_report(
+                res, ryko_receipts=cap_stored or None, evidence_receipts=ev_stored or None
+            )
             if pdf:
                 d2.download_button(
                     "⬇️ تقرير PDF (عربي)", pdf, file_name="capstone_report.pdf",

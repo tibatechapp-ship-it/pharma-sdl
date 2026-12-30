@@ -263,11 +263,14 @@ def build_markdown_report(
     res: PipelineResult,
     target_name: str = "SARS-CoV-2 Mpro",
     ryko_receipts: list[dict] | None = None,
+    evidence_receipts: list[dict] | None = None,
 ) -> str:
     """تقرير Markdown — يعمل دائماً بلا تبعيات إضافية.
 
     ryko_receipts: إيصالات Ryko المخزّنة (P20) — تُطبع في قسم خاص
     فتحمل كل رقم في التقرير معادلة ومصدراً وبصمة قابلة لإعادة الحساب.
+    evidence_receipts: مراسي الأدلة الأدبية المخزّنة (ADR-0019) — PMID +
+    اقتباس حرفي + بصمة من فهرس SPARK؛ غائبة = لا قسم (الغياب معلن).
     """
     from pharma_sdl.scores import DISCLAIMER_AR  # عقد الصدق الواحد (تدقيق P0)
     lines = [
@@ -335,6 +338,38 @@ def build_markdown_report(
                 "أو المصدر يُكتشف فوراً."
             ),
         ]
+    if evidence_receipts:
+        lines += [
+            "",
+            "## المراسي الأدبية — PubMed عبر SPARK (ADR-0019)",
+            "",
+            "| PMID | السنة | العنوان | البصمة |",
+            "|---|---|---|---|",
+        ]
+        for e in evidence_receipts:
+            digest = str(e.get("digest", ""))[:12] + "…"
+            year = e.get("pub_year") or "—"
+            title = str(e.get("title") or "")[:80]
+            pmid = str(e.get("pmid") or "")
+            lines.append(
+                f"| [{pmid}](https://pubmed.ncbi.nlm.nih.gov/{pmid}/) | {year} | {title} | `{digest}` |"
+            )
+        lines += [
+            "",
+            "**الاقتباسات الحرفية** — بادئة من الملخص كما ورد في الفهرس، بلا أي إعادة صياغة:",
+            "",
+        ]
+        for e in evidence_receipts:
+            lines.append(f"> «{e.get('quote')}» — PMID {e.get('pmid')}")
+        lines += [
+            "",
+            (
+                "> بصمة المرساة تُشتق من الحقول حصراً (PMID/العنوان/الاقتباس/المصدر) فتكشف أي "
+                "تلاعب بالنقل؛ ووجود الاقتباس في سجل PubMed الأصلي يتحقق منه SPARK "
+                "(`spark verify-evidence`). المراسي عينة استرجاع آلية — ليست مراجعة بشرية "
+                "منهجية ولا دليلاً على فعالية."
+            ),
+        ]
     lines += [
         "",
         f"> ⚠️ {DISCLAIMER_AR}",
@@ -357,11 +392,14 @@ def build_pdf_report(
     res: PipelineResult,
     target_name: str = "SARS-CoV-2 Mpro",
     ryko_receipts: list[dict] | None = None,
+    evidence_receipts: list[dict] | None = None,
 ) -> bytes | None:
     """تقرير PDF عربي بـ reportlab — None إذا لم تتوفر المكتبات.
 
     ryko_receipts: إيصالات Ryko المخزّنة (P20) — جدول خاص يحمل العملية
     والقيمة والوحدة والبصمة، فالتقرير المنشور قابل للتحقق دون اتصال.
+    evidence_receipts: مراسي الأدلة الأدبية (ADR-0019) — PMID + السنة +
+    العنوان والبصمة؛ الاقتباس الحرفي الكامل في تقرير Markdown المقابل.
     """
     try:
         from reportlab.lib import colors
@@ -510,6 +548,44 @@ def build_pdf_report(
                 shape_arabic(
                     "التحقق دون اتصال: أعد حساب البصمة من الحقول حصراً عبر "
                     "RykoReceipt.verify_stored — أي تعديل حرفيّ في القيمة أو المعادلة يُكتشف."
+                ),
+                st_small,
+            )
+        )
+    if evidence_receipts:
+        story.append(
+            Paragraph(shape_arabic("المراسي الأدبية — PubMed عبر SPARK (ADR-0019)"), st_h)
+        )
+        head_e = [shape_arabic(c) for c in ["PMID", "السنة", "العنوان (مقتطع)", "البصمة (12)"]]
+        body_e = []
+        for e in evidence_receipts:
+            body_e.append([
+                str(e.get("pmid") or ""),
+                str(e.get("pub_year") or "—"),
+                shape_arabic(str(e.get("title") or "")[:60]),
+                str(e.get("digest", ""))[:12],
+            ])
+        tbl_e = Table([head_e] + body_e, colWidths=[24 * mm, 16 * mm, 90 * mm, 40 * mm])
+        tbl_e.setStyle(
+            TableStyle(
+                [
+                    ("FONTNAME", (0, 0), (-1, -1), "Tajawal"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f766e")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("ALIGN", (0, 0), (1, -1), "CENTER"),
+                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
+                ]
+            )
+        )
+        story.append(tbl_e)
+        story.append(
+            Paragraph(
+                shape_arabic(
+                    "الاقتباسات الحرفية الكاملة في تقرير Markdown المقابل — بصمة المرساة "
+                    "تُشتق من الحقول فتكشف التلاعب بالنقل، ووجود الاقتباس في سجل PubMed "
+                    "الأصلي يتحقق منه SPARK. المراسي عينة استرجاع آلية لا مراجعة بشرية."
                 ),
                 st_small,
             )

@@ -139,3 +139,25 @@ class SafetyViolation(InstrumentError):
 
     http_status = 403
     code = "safety_violation"
+
+
+class EvidenceError(PlatformError):
+    """فشل عقد طبقة الأدلة الأدبية (شبكة/استجابة غير سليمة) — ADR-0019.
+
+    فشل صريح لا صمت: صفحة الأدلة إما تُسترد بعقد سليم أو تُعلن فاشلة
+    برسالة تسمّي السبب — لا اقتباسات مختلقة ولا قوائم فارض صمتاً.
+    """
+
+    http_status = 500
+    code = "evidence_error"
+
+
+class EvidenceUnavailableError(EvidenceError):
+    """طبقة الأدلة غير مهيأة (بلا رابط SPARK) — الغياب معلن لا محاكاة.
+
+    مرآة EngineUnavailableError: خيار قابل للحقن غائب = رفض صريح، والفارغ
+    المُعاد من الطبقة المستدعية حالة معلنة («غير مهيأة») لا نجاح زائف.
+    """
+
+    http_status = 409
+    code = "evidence_unavailable"

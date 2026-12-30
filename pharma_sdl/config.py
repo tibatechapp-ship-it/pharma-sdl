@@ -136,6 +136,12 @@ class Settings:
     instrument_port: int = 10001
     instrument_simulated: bool = True
     instrument_timeout_s: float = 30.0
+    # ── ADR-0019: طبقة الأدلة الأدبية — خادم SPARK عبر عقد HTTP قابل للحقن ──
+    # رابط فارغ = الطبقة غائبة معلنة (التقارير بلا مراسٍ أدبية) — لا محاكاة.
+    # المصادقة اختيارية: التوكن يُرسل Bearer إن ضبطه مشغّل خادم SPARK.
+    spark_endpoint: str | None = None
+    spark_token: str | None = None
+    spark_timeout_s: float = 10.0
     # ── P16: تحصين النشر ──
     # بيئة التشغيل: development (الافتراضي) أو production — الإنتاج يفرض
     # مفاتيح API (البوابة ترفض الإقلاع بلاها، app.py) ويُعلن في /health.
@@ -199,6 +205,9 @@ class Settings:
             instrument_port=_env_int("PHARMA_SDL_INSTRUMENT_PORT", 10001),
             instrument_simulated=_env_bool("PHARMA_SDL_INSTRUMENT_SIMULATED", True),
             instrument_timeout_s=_env_float("PHARMA_SDL_INSTRUMENT_TIMEOUT", 30.0),
+            spark_endpoint=os.getenv("PHARMA_SDL_SPARK_ENDPOINT") or None,
+            spark_token=os.getenv("PHARMA_SDL_SPARK_TOKEN") or None,
+            spark_timeout_s=_env_float("PHARMA_SDL_SPARK_TIMEOUT", 10.0),
             env=_env_str("PHARMA_SDL_ENV", "development").lower(),
             trust_proxy=_env_bool("PHARMA_SDL_TRUST_PROXY", False),
         )
@@ -253,6 +262,8 @@ class Settings:
             raise ConfigError(f"PHARMA_SDL_INSTRUMENT_PORT خارج المجال (1..65535): {self.instrument_port}")
         if self.instrument_timeout_s <= 0:
             raise ConfigError(f"PHARMA_SDL_INSTRUMENT_TIMEOUT يجب أن يكون موجباً: {self.instrument_timeout_s}")
+        if self.spark_timeout_s <= 0:
+            raise ConfigError(f"PHARMA_SDL_SPARK_TIMEOUT يجب أن يكون موجباً: {self.spark_timeout_s}")
 
 
 _settings: Settings | None = None
