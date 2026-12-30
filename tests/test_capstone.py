@@ -366,3 +366,71 @@ def test_markdown_report_multiline_quote_stays_verbatim(library, model):
     assert "> «first line\n> second line»" in md
     # النص الحرفي الكامل محفوظ في ملحق JSON بصيغة هروب json للأسطر
     assert '"first line\\nsecond line"' in md
+
+
+def _pdf_stream_text(pdf: bytes) -> str:
+    """فك ضغط مجاري PDF والبحث في محتواها — للتوثيق داخل الوثيقة المنشورة.
+
+    محتوى الصفحات عند reportlab يُرمّز ASCII85 ثم Flate؛ الخطوط Flate
+    مباشرة — تُجرَّب الطريقتان، وما لا يُفك (بيانات خط خام) يتجاهَل.
+    """
+    import re
+    import zlib
+    from base64 import a85decode
+
+    chunks: list[bytes] = []
+    for m in re.finditer(rb"stream\r?\n(.*?)endstream", pdf, re.DOTALL):
+        raw = m.group(1).strip()
+        try:
+            chunks.append(
+                zlib.decompress(a85decode(re.sub(rb"\s+", b"", raw.removesuffix(b"~>"))))
+            )
+        except (ValueError, zlib.error):
+            try:
+                chunks.append(zlib.decompress(raw))
+            except zlib.error:
+                pass  # بيانات خط خام — ليست مجرى مضغوطاً
+    return b"".join(chunks).decode("latin-1", "ignore")
+
+
+def test_pdf_report_carries_full_digest_appendix(library, model):
+    """v0.23.0: ملحق البصمات الكاملة داخل PDF — البصمة (64 حرفاً) تُطبع كاملة.
+
+    عمود البصمة بخط Courier القياسي فيبقى نصه قابلاً للبحث بعد فك الضغط —
+    أما العربية فتُرقمن CID داخل Tajawal، وضمانها الحرفي محسوم في تخزين
+    الإيصال (tests/test_platform_evidence.py) لا في الترميز الطباعي.
+    """
+    res = run_pipeline(library, dose_mg=300, source="اختبار", model=model)
+    ev = _evidence_stored()
+    pdf = build_pdf_report(res, evidence_receipts=ev)
+    if pdf is None:
+        pytest.skip("reportlab غير متوفّر")
+    text = _pdf_stream_text(pdf)
+    # البصمة كاملة داخل الوثيقة — لا 12 حرفاً مبتورة
+    assert ev[0]["digest"] in text
+    assert "39106202" in text
+
+
+def test_pdf_report_multiline_quote_renders(library, model):
+    """v0.23.0: اقتباس متعدد الأسطر يُرسم دون انهيار — والوثيقة تحمله فعلاً."""
+    from pharma_sdl.evidence import EvidenceReceipt
+    from pharma_sdl.evidence.receipts import stored as evidence_stored
+
+    res = run_pipeline(library, dose_mg=300, source="اختبار", model=model)
+    ev = evidence_stored(
+        [
+            EvidenceReceipt(
+                query="q",
+                pmid="7",
+                title="multi-line quote test",
+                journal="J",
+                pub_year=2026,
+                quote="line one\nline two\n\tline three",
+            )
+        ]
+    )
+    pdf = build_pdf_report(res, evidence_receipts=ev)
+    if pdf is None:
+        pytest.skip("reportlab غير متوفّر")
+    assert pdf[:4] == b"%PDF"
+    assert len(pdf) > len(build_pdf_report(res) or b"")  # الاقتباسات زادت الوثيقة

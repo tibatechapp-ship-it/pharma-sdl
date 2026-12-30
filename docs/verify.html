@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>التحقق من الإيصالات — Pharma SDL</title>
+<style>
+  :root {
+    --bg: #0b1220; --surface: #111a2b; --surface2: #0e1626;
+    --ink: #e6edf3; --muted: #8b98a9; --teal: #14b8a6; --teal-deep: #0f766e;
+    --ok: #22c55e; --bad: #ef4444; --line: #1f2a3c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Tajawal", "Segoe UI", "Noto Sans Arabic", system-ui, sans-serif;
+    line-height: 1.7;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 24px 20px 60px; }
+  header.hero { text-align: center; padding: 28px 0 10px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px;
+    border: 1px solid var(--teal-deep); border-radius: 999px; color: var(--teal);
+    font-size: 0.85rem; background: var(--surface2);
+  }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); }
+  h1 { font-size: 1.7rem; margin: 14px 0 4px; }
+  h1 .g { color: var(--teal); }
+  .sub { color: var(--muted); font-size: 0.95rem; margin: 0; }
+  .card {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 14px; padding: 20px; margin-top: 22px;
+  }
+  .card h2 { font-size: 1.05rem; margin: 0 0 6px; color: var(--ink); }
+  .card p.note { color: var(--muted); font-size: 0.86rem; margin: 0 0 12px; }
+  textarea {
+    width: 100%; min-height: 170px; direction: ltr; text-align: left;
+    background: var(--surface2); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px; font-family: ui-monospace, monospace;
+    font-size: 0.8rem; resize: vertical;
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  button {
+    background: var(--teal-deep); color: #fff; border: none; border-radius: 10px;
+    padding: 10px 22px; font-size: 0.95rem; font-family: inherit; cursor: pointer;
+  }
+  button:hover { background: var(--teal); color: #06211d; }
+  .btn-ghost {
+    background: transparent; color: var(--muted); border: 1px solid var(--line);
+    padding: 9px 16px; font-size: 0.85rem;
+  }
+  .btn-ghost:hover { background: var(--surface2); color: var(--ink); }
+  #summary { margin-top: 14px; font-weight: 600; }
+  .ok-text { color: var(--ok); } .bad-text { color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.82rem; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: right; vertical-align: top; }
+  th { background: var(--teal-deep); color: #fff; font-weight: 600; }
+  td.mono, .mono { direction: ltr; text-align: left; font-family: ui-monospace, monospace; font-size: 0.72rem; word-break: break-all; }
+  .badge { font-weight: 700; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 0.84rem; }
+  details pre {
+    direction: ltr; text-align: left; background: var(--surface2);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+    overflow-x: auto; font-size: 0.7rem; color: #9fb3c8;
+  }
+  footer { margin-top: 28px; color: var(--muted); font-size: 0.8rem; text-align: center; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 8px; }
+  #dropzone.drag { border-color: var(--teal); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <span class="pill"><span class="dot"></span> تحقق علني — يعمل من هذا الملف وحده</span>
+    <h1>التحقق من <span class="g">إيصالات الأرقام والمراسي</span></h1>
+    <p class="sub">ألصق إيصالاً (أو قائمة) من تقرير Pharma SDL — تُحتسب بصمة SHA-256 في متصفحك
+    وتُقارن بالبصمة المخزنة. لا خادم، لا شبكة، ولا شيء يغادر جهازك.</p>
+  </header>
+
+  <section class="card">
+    <h2>١ — أدخل الإيصالات</h2>
+    <p class="note">
+      المصدر الجاهز: قسم «ملحق التحقق — الإيصالات كاملة (JSON)» في تقرير Markdown —
+      انسخه كما هو (كائناً واحداً أو قائمة أو كتلة ryko/evidence). يقبل أيضاً إيصالاً واحداً.
+    </p>
+    <textarea id="input" spellcheck="false" placeholder='{
+  "ryko": [ ... ],
+  "evidence": [ ... ]
+}'></textarea>
+    <div class="row">
+      <button id="verifyBtn">تحقّق الآن</button>
+      <button id="sampleBtn" class="btn-ghost" type="button">إيصال تجريبي</button>
+      <button id="clearBtn" class="btn-ghost" type="button">تفريغ</button>
+      <span class="hint">أو ألصق ملف JSON مباشرة:</span>
+      <input type="file" id="fileInput" accept=".json,.txt">
+    </div>
+    <div id="summary"></div>
+  </section>
+
+  <section class="card" id="resultsCard" style="display:none">
+    <h2>٢ — النتيجة</h2>
+    <div id="results"></div>
+  </section>
+
+  <section class="card">
+    <h2>ماذا تُثبت البصمة؟ وماذا لا تُثبت؟</h2>
+    <p class="note" style="margin-top:4px">
+      بصمة SHA-256 المشتقة من الحقول حصراً تُثبت <b>عدم التلاعب بالنقل</b>: أي تعديل حرفيّ
+      واحد في القيمة أو المعادلة أو الاقتباس أو المصدر يُكشف هنا فوراً. أما وجود الاقتباس
+      في سجل PubMed الأصلي فتحققه المنصة المصدر (spark verify-evidence) — هذه الصفحة تتحقق
+      من سلامة الإيصال نفسه، لا من مصدره. المراسي عينة استرجاع آلية لا مراجعة بشرية.
+    </p>
+  </section>
+
+  <footer>Pharma SDL — كل رقم له معادلة ومصدر وبصمة قابلة لإعادة الحساب.</footer>
+</div>
+
+<script>
+"use strict";
+/* ═══ 1) SHA-256 خالص بلغة الصفحة — بلا مكتبات ولا طلبات خارجية (ADR-0020) ═══ */
+var SHA256_K = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+];
+
+function sha256Hex(str) {
+  var data = new TextEncoder().encode(str);
+  var bitLenHi = Math.floor((data.length * 8) / 4294967296);
+  var bitLenLo = (data.length * 8) >>> 0;
+  var total = (((data.length + 8) >> 6) << 6) + 64;
+  var padded = new Uint8Array(total);
+  padded.set(data);
+  padded[data.length] = 0x80;
+  var dv = new DataView(padded.buffer);
+  dv.setUint32(total - 8, bitLenHi, false);
+  dv.setUint32(total - 4, bitLenLo, false);
+  var H = [
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+  ];
+  var w = new Uint32Array(64);
+  function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+  for (var off = 0; off < total; off += 64) {
+    var t;
+    for (t = 0; t < 16; t++) w[t] = dv.getUint32(off + t * 4, false);
+    for (t = 16; t < 64; t++) {
+      var s0 = rotr(w[t - 15], 7) ^ rotr(w[t - 15], 18) ^ (w[t - 15] >>> 3);
+      var s1 = rotr(w[t - 2], 17) ^ rotr(w[t - 2], 19) ^ (w[t - 2] >>> 10);
+      w[t] = (w[t - 16] + s0 + w[t - 7] + s1) >>> 0;
+    }
+    var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (t = 0; t < 64; t++) {
+      var S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      var ch = (e & f) ^ (~e & g);
+      var temp1 = (h + S1 + ch + SHA256_K[t] + w[t]) >>> 0;
+      var S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      var maj = (a & b) ^ (a & c) ^ (b & c);
+      var temp2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e;
+      e = (d + temp1) >>> 0;
+      d = c; c = b; b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  var out = "";
+  for (var i = 0; i < 8; i++) out += H[i].toString(16).padStart(8, "0");
+  return out;
+}
+
+/* ═══ 2) مُسوٍّ قانوني يطابق حساب المنصة بايت-ببايت ═══
+   المرجع (بايثون): json.dumps(payload, sort_keys=True, ensure_ascii=False,
+   separators=(",", ":")) — الأرقام تُحفظ بنصها الأصلي من JSON كما ولّدتها
+   المنصة (مثل 1.0 و 2024 و 1e-07)، والمفاتيح تُرتّب بنقاط يونيكود. */
+
+function parseJsonPreservingNumbers(text) {
+  var i = 0;
+  function skipWs() { while (i < text.length && " \t\n\r".indexOf(text[i]) !== -1) i++; }
+  function parseValue() {
+    skipWs();
+    var c = text[i];
+    if (c === "{") return parseObject();
+    if (c === "[") return parseArray();
+    if (c === '"') return parseString();
+    if (text.startsWith("true", i)) { i += 4; return true; }
+    if (text.startsWith("false", i)) { i += 5; return false; }
+    if (text.startsWith("null", i)) { i += 4; return null; }
+    return parseNumber();
+  }
+  function parseObject() {
+    i++;
+    var obj = {};
+    skipWs();
+    if (text[i] === "}") { i++; return obj; }
+    while (true) {
+      skipWs();
+      var key = parseString();
+      skipWs();
+      i++; /* النقطتان */
+      obj[key] = parseValue();
+      skipWs();
+      if (text[i] === ",") { i++; continue; }
+      if (text[i] === "}") { i++; return obj; }
+      throw new Error("بنية JSON غير سليمة عند كائن");
+    }
+  }
+  function parseArray() {
+    i++;
+    var arr = [];
+    skipWs();
+    if (text[i] === "]") { i++; return arr; }
+    while (true) {
+      arr.push(parseValue());
+      skipWs();
+      if (text[i] === ",") { i++; continue; }
+      if (text[i] === "]") { i++; return arr; }
+      throw new Error("بنية JSON غير سليمة عند مصفوفة");
+    }
+  }
+  function parseString() {
+    var start = i;
+    i++;
+    while (i < text.length) {
+      if (text[i] === "\\") { i += 2; continue; }
+      if (text[i] === '"') { i++; return JSON.parse(text.slice(start, i)); }
+      i++;
+    }
+    throw new Error("سلسلة نصية غير مغلقة");
+  }
+  function parseNumber() {
+    var m = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/.exec(text.slice(i));
+    if (!m || m[0] === "") throw new Error("رقم غير سليم");
+    i += m[0].length;
+    return { __raw_number: m[0] };
+  }
+  skipWs();
+  var value = parseValue();
+  skipWs();
+  if (i !== text.length) throw new Error("محتوى زائد بعد نهاية JSON");
+  return value;
+}
+
+function pyEscapeString(s) {
+  var out = '"';
+  var chars = Array.from(s);
+  for (var k = 0; k < chars.length; k++) {
+    var ch = chars[k];
+    var cp = ch.codePointAt(0);
+    if (ch === '"') out += '\\"';
+    else if (ch === "\\") out += "\\\\";
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "\t") out += "\\t";
+    else if (ch === "\b") out += "\\b";
+    else if (ch === "\f") out += "\\f";
+    else if (cp < 0x20) out += "\\u" + cp.toString(16).padStart(4, "0");
+    else out += ch;
+  }
+  return out + '"';
+}
+
+function cmpCodePoints(a, b) {
+  var A = Array.from(a), B = Array.from(b);
+  var n = Math.min(A.length, B.length);
+  for (var k = 0; k < n; k++) {
+    var ca = A[k].codePointAt(0), cb = B[k].codePointAt(0);
+    if (ca !== cb) return ca - cb;
+  }
+  return A.length - B.length;
+}
+
+function canonicalJson(value) {
+  if (value === null) return "null";
+  if (value === true) return "true";
+  if (value === false) return "false";
+  if (typeof value === "string") return pyEscapeString(value);
+  if (typeof value === "number")
+    throw new Error("رقم خام يجب أن يمر عبر محلل JSON الخاص بالصفحة");
+  if (typeof value === "object" && typeof value.__raw_number === "string")
+    return value.__raw_number;
+  if (Array.isArray(value))
+    return "[" + value.map(canonicalJson).join(",") + "]";
+  var keys = Object.keys(value).sort(cmpCodePoints);
+  var parts = [];
+  for (var k = 0; k < keys.length; k++)
+    parts.push(pyEscapeString(keys[k]) + ":" + canonicalJson(value[keys[k]]));
+  return "{" + parts.join(",") + "}";
+}
+
+/* ═══ 3) التحقق — نفس عقد verify_stored في المنصة ═══ */
+function verifyReceipt(obj) {
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
+  if (!("digest" in obj)) return null;
+  var fields = {};
+  var keys = Object.keys(obj);
+  for (var k = 0; k < keys.length; k++)
+    if (keys[k] !== "digest") fields[keys[k]] = obj[keys[k]];
+  var canonical = canonicalJson(fields);
+  var computed = sha256Hex(canonical);
+  return { canonical: canonical, computed: computed, stored: String(obj.digest), ok: computed === String(obj.digest) };
+}
+
+function collectReceipts(value) {
+  if (!value || typeof value !== "object") return [];
+  if (Array.isArray(value)) return value.filter(function (v) {
+    return v && typeof v === "object" && !Array.isArray(v) && "digest" in v;
+  });
+  if ("digest" in value) return [value];
+  var out = [];
+  var keys = Object.keys(value);
+  for (var k = 0; k < keys.length; k++)
+    out = out.concat(collectReceipts(value[keys[k]]));
+  return out;
+}
+
+function receiptKind(r) {
+  if ("pmid" in r) return "مرساة أدبية · PMID " + r.pmid;
+  if ("module" in r && "op" in r) return "إيصال " + r.module + "." + r.op;
+  return "إيصال";
+}
+
+/* ═══ 4) واجهة الصفحة — لا تعمل خارج المتصفح (اختبار Node يتخطاها) ═══ */
+if (typeof document !== "undefined") {
+  var SAMPLE_OBJ_TEXT = '{"query":"SARS-CoV-2 Mpro inhibitor","pmid":"39106202","title":"Nirmatrelvir resistance mapping","journal":"Nature","pub_year":2024,"quote":"The main protease remains a validated antiviral target.","source":"SPARK — فهرس PubMed محلي (التحقق: spark verify-evidence)"}';
+  var el = function (id) { return document.getElementById(id); };
+  function runVerify(text) {
+    var summary = el("summary");
+    var card = el("resultsCard");
+    var box = el("results");
+    summary.textContent = "";
+    card.style.display = "none";
+    box.innerHTML = "";
+    if (!text.trim()) { summary.innerHTML = '<span class="bad-text">ألصق إيصالاً أولاً.</span>'; return; }
+    var parsed;
+    try { parsed = parseJsonPreservingNumbers(text); }
+    catch (err) {
+      summary.innerHTML = '<span class="bad-text">إدخال JSON غير سليم: ' + String(err.message) + "</span>";
+      return;
+    }
+    var receipts = collectReceipts(parsed);
+    if (receipts.length === 0) {
+      summary.innerHTML = '<span class="bad-text">لم يُعثر على أي إيصال يحمل حقلاً باسم digest.</span>';
+      return;
+    }
+    var good = 0, rows = "", details = "";
+    for (var k = 0; k < receipts.length; k++) {
+      var res = verifyReceipt(receipts[k]);
+      if (res.ok) good++;
+      rows += "<tr><td>" + receiptKind(receipts[k]) + "</td>" +
+        '<td class="mono">' + (res.ok ? "سليم ✓" : "مُعدَّل ✗") + "</td>" +
+        '<td class="mono">' + res.stored.slice(0, 16) + "…</td>" +
+        '<td class="mono">' + res.computed.slice(0, 16) + "…</td></tr>";
+      details += "<details><summary>" + receiptKind(receipts[k]) + " — الصيغة القانونية المشتقة</summary><pre>" +
+        escapeHtml(res.canonical) + "\n\nsha256 = " + res.computed + "</pre></details>";
+    }
+    var verdict = good === receipts.length
+      ? '<span class="ok-text">✅ ' + good + " من " + receipts.length + " إيصالات سليمة — الحقول تطابق البصمات حرفياً</span>"
+      : '<span class="bad-text">❌ ' + good + " من " + receipts.length + " فقط سليمة — إيصال مُعدَّل أو تالف</span>";
+    summary.innerHTML = verdict;
+    box.innerHTML =
+      "<table><thead><tr><th>الإيصال</th><th>الحكم</th><th>البصمة المخزنة</th><th>البصمة المحسوبة</th></tr></thead>" +
+      "<tbody>" + rows + "</tbody></table>" + details;
+    card.style.display = "";
+  }
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  el("verifyBtn").addEventListener("click", function () { runVerify(el("input").value); });
+  el("clearBtn").addEventListener("click", function () {
+    el("input").value = ""; el("summary").innerHTML = ""; el("resultsCard").style.display = "none";
+  });
+  el("sampleBtn").addEventListener("click", function () {
+    var digest = sampleDigest();
+    el("input").value = SAMPLE_OBJ_TEXT.slice(0, -1) + ',"digest":"' + digest + '"}';
+    runVerify(el("input").value);
+  });
+  el("fileInput").addEventListener("change", function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () { el("input").value = String(reader.result); runVerify(String(reader.result)); };
+    reader.readAsText(file);
+  });
+  function sampleDigest() {
+    var parsed = parseJsonPreservingNumbers(SAMPLE_OBJ_TEXT);
+    return sha256Hex(canonicalJson(parsed));
+  }
+}
+</script>
+</body>
+</html>

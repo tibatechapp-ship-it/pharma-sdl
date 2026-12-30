@@ -1,0 +1,54 @@
+name: Security
+
+# بوابة الأسرار عند كل دفع + تدقيق اعتماديات أسبوعي (ADR-0020):
+#   secrets   : بوابة حمراء — أي سر في الكود أو التاريخ يوقف الدفع
+#   audit     : كشف أسبوعي لا بوابة — الترقية قرار موثق لا تلقائي
+# مبدأ أقل صلاحية (P16): قراءة فقط في كلا الجناحين.
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    - cron: "0 6 * * 1" # الاثنين 06:00 UTC — تدقيق أسبوعي
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # فحص التاريخ كاملاً لا آخر دفعة فقط
+
+      - name: Scan for secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  audit:
+    name: Dependency audit (weekly)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # التدقيق كشف لا بوابة: يعمل بالجدول حصراً (ليس مع كل دفع) —
+    # ظهور ثغرة لا يعني ترقية متسرعة، بل قرار موثق بمسار المستودع.
+    if: github.event_name == 'schedule'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Audit pinned dependencies
+        run: |
+          python -m pip install --upgrade pip pip-audit
+          pip-audit -r requirements.txt -r requirements-dev.txt

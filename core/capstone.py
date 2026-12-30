@@ -429,8 +429,9 @@ def build_pdf_report(
 
     ryko_receipts: إيصالات Ryko المخزّنة (P20) — جدول خاص يحمل العملية
     والقيمة والوحدة والبصمة، فالتقرير المنشور قابل للتحقق دون اتصال.
-    evidence_receipts: مراسي الأدلة الأدبية (ADR-0019) — PMID + السنة +
-    العنوان والبصمة؛ الاقتباس الحرفي الكامل في تقرير Markdown المقابل.
+    evidence_receipts: مراسي الأدلة الأدبية (ADR-0019) — جدول المراسي
+    (PMID + السنة + العنوان + البصمة) ثم الاقتباسات الحرفية كاملة،
+    وملحق البصمات الكاملة (64 حرفاً) للجميع عند نهاية الوثيقة.
     """
     try:
         from reportlab.lib import colors
@@ -613,10 +614,61 @@ def build_pdf_report(
         story.append(tbl_e)
         story.append(
             Paragraph(
+                shape_arabic("الاقتباسات الحرفية — كما وردت في الملخص، بلا أي إعادة صياغة:"),
+                st_small,
+            )
+        )
+        for e in evidence_receipts:
+            quote = str(e.get("quote") or "")
+            esc = quote.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            esc = esc.replace("\n", "<br/>")  # السطر في موضعه بصرياً — النص نفسه حرفي
+            story.append(Paragraph(f"«{esc}» — PMID {e.get('pmid')}", st_small))
+        story.append(
+            Paragraph(
                 shape_arabic(
-                    "الاقتباسات الحرفية الكاملة في تقرير Markdown المقابل — بصمة المرساة "
-                    "تُشتق من الحقول فتكشف التلاعب بالنقل، ووجود الاقتباس في سجل PubMed "
-                    "الأصلي يتحقق منه SPARK. المراسي عينة استرجاع آلية لا مراجعة بشرية."
+                    "بصمة المرساة تُشتق من الحقول فتكشف التلاعب بالنقل، ووجود الاقتباس "
+                    "في سجل PubMed الأصلي يتحقق منه SPARK. المراسي عينة استرجاع آلية "
+                    "لا مراجعة بشرية."
+                ),
+                st_small,
+            )
+        )
+    if ryko_receipts or evidence_receipts:
+        # ملحق البصمات الكاملة (v0.23.0): الوثيقة المطبوعة تحمل بصمات 64
+        # حرفاً كاملة — والتحقق العلني في docs/verify.html من المتصفح مباشرة.
+        story.append(Spacer(1, 10))
+        story.append(Paragraph(shape_arabic("ملحق البصمات الكاملة — SHA-256"), st_h))
+        rows_d = []
+        for r in ryko_receipts or []:
+            rows_d.append([shape_arabic(f"{r.get('module')}.{r.get('op')}"), str(r.get("digest", ""))])
+        for e in evidence_receipts or []:
+            rows_d.append([shape_arabic(f"PMID {e.get('pmid')}"), str(e.get("digest", ""))])
+        tbl_d = Table(
+            [[shape_arabic("الإيصال"), shape_arabic("البصمة الكاملة (64 حرفاً)")]] + rows_d,
+            colWidths=[40 * mm, 130 * mm],
+        )
+        tbl_d.setStyle(
+            TableStyle(
+                [
+                    ("FONTNAME", (0, 0), (-1, 0), "Tajawal"),
+                    ("FONTNAME", (0, 1), (0, -1), "Tajawal"),
+                    ("FONTNAME", (1, 1), (1, -1), "Courier"),
+                    ("FONTSIZE", (0, 0), (-1, 0), 8),
+                    ("FONTSIZE", (0, 1), (0, -1), 8),
+                    ("FONTSIZE", (1, 1), (1, -1), 6.5),
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#334155")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ]
+            )
+        )
+        story.append(tbl_d)
+        story.append(
+            Paragraph(
+                shape_arabic(
+                    "التحقق العلني: صفحة docs/verify.html تُطابق هذه البصمات في المتصفح — "
+                    "ألصق JSON الإيصالات من ملحق تقرير Markdown المقابل."
                 ),
                 st_small,
             )

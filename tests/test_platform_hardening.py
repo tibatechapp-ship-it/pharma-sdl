@@ -276,6 +276,30 @@ def test_compose_image_tag_matches_pyproject_version():
         )
 
 
+def test_docs_page_version_matches_pyproject():
+    """حارس اتساق الصفحة الحية (v0.23.0): شارة الإصدار فيها تطابق الحزمة.
+
+    انجراف سابق مسجل: الصفحة تقول إصداراً والشارة والحيّز يقولان آخر —
+    الآن المصدر الواحد (pyproject) يُقارن بشارة الصفحة مباشرة.
+    """
+    import tomllib
+
+    from pharma_sdl import __version__
+
+    version = tomllib.loads(
+        (REPO / "pyproject.toml").read_text(encoding="utf-8")
+    )["project"]["version"]
+    assert version == __version__  # الحزمة نفسها مصدر وحيد
+    html = (REPO / "docs" / "index.html").read_text(encoding="utf-8")
+    assert f"الإصدار v{version}" in html  # الشارة الحية تطابق
+
+
+def test_verify_page_workflow_registered():
+    """صفحة التحقق (ADR-0020) مسجلة في فحص CI — لا تنزلق خارج البوابة."""
+    workflow = (REPO / ".github" / "workflows" / "platform.yml").read_text(encoding="utf-8")
+    assert "tools/check_verify_page.js" in workflow
+
+
 def test_dockerfile_runs_as_non_root():
     text = (REPO / "Dockerfile").read_text(encoding="utf-8")
     assert "USER appuser" in text
