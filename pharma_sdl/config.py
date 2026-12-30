@@ -142,6 +142,11 @@ class Settings:
     spark_endpoint: str | None = None
     spark_token: str | None = None
     spark_timeout_s: float = 10.0
+    # ── ADR-0020: المرونة التشغيلية — إعادة محاولة وتخزين مؤقت للجسر الأدبي ──
+    # retries: محاولات إضافية لأكواد الضغط المؤقت حصراً (0 = بلا إعادة، سقف 5).
+    # cache_ttl_s: صلاحية النتيجة المخزنة بالثواني (0 = تخزين معطل).
+    spark_retries: int = 2
+    spark_cache_ttl_s: float = 300.0
     # ── P16: تحصين النشر ──
     # بيئة التشغيل: development (الافتراضي) أو production — الإنتاج يفرض
     # مفاتيح API (البوابة ترفض الإقلاع بلاها، app.py) ويُعلن في /health.
@@ -208,6 +213,8 @@ class Settings:
             spark_endpoint=os.getenv("PHARMA_SDL_SPARK_ENDPOINT") or None,
             spark_token=os.getenv("PHARMA_SDL_SPARK_TOKEN") or None,
             spark_timeout_s=_env_float("PHARMA_SDL_SPARK_TIMEOUT", 10.0),
+            spark_retries=_env_int("PHARMA_SDL_SPARK_RETRIES", 2),
+            spark_cache_ttl_s=_env_float("PHARMA_SDL_SPARK_CACHE_TTL_S", 300.0),
             env=_env_str("PHARMA_SDL_ENV", "development").lower(),
             trust_proxy=_env_bool("PHARMA_SDL_TRUST_PROXY", False),
         )
@@ -264,6 +271,14 @@ class Settings:
             raise ConfigError(f"PHARMA_SDL_INSTRUMENT_TIMEOUT يجب أن يكون موجباً: {self.instrument_timeout_s}")
         if self.spark_timeout_s <= 0:
             raise ConfigError(f"PHARMA_SDL_SPARK_TIMEOUT يجب أن يكون موجباً: {self.spark_timeout_s}")
+        if not 0 <= self.spark_retries <= 5:  # سقف ADR-0020 (client.MAX_RETRIES)
+            raise ConfigError(
+                f"PHARMA_SDL_SPARK_RETRIES خارج المجال (0..5): {self.spark_retries}"
+            )
+        if self.spark_cache_ttl_s < 0:
+            raise ConfigError(
+                f"PHARMA_SDL_SPARK_CACHE_TTL_S لا يقبل قيمة سالبة: {self.spark_cache_ttl_s}"
+            )
 
 
 _settings: Settings | None = None

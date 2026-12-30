@@ -18,7 +18,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from pharma_sdl.config import reset_settings
-from pharma_sdl.errors import EvidenceError, EvidenceUnavailableError
+from pharma_sdl.errors import ConfigError, EvidenceError, EvidenceUnavailableError
 from pharma_sdl.evidence import (
     MAX_EVIDENCE_LIMIT,
     EvidenceHit,
@@ -241,3 +241,201 @@ class TestReceipts:
         dicts = stored(recs)
         assert all(EvidenceReceipt.verify_stored(d) for d in dicts)
         assert all(d["source"] for d in dicts)  # المصدر معلن داخل البصمة
+
+
+class TestResilience:
+    """مرونة ADR-0020: إعادة محاولة + تخزين مؤقت + عدادات — بلا نوم ولا شبكة.
+
+    النقل والنوم والساعة كلها مفبركة: التهدئة الأسّية تُقاس نطاقاً لا
+    انتظاراً، وصلاحية المخزن تُقارب بساعة وهمية، والعدادات تُقرأ نسخاً.
+    """
+
+    def _client(self, transport, **kw):
+        sleeps: list[float] = []
+        client = SparkEvidenceClient(
+            "http://spark.test", transport=transport, sleep=sleeps.append, **kw
+        )
+        return client, sleeps
+
+    def test_retry_then_success_on_transient_5xx(self):
+        statuses = iter([503, 503, 200])
+
+        def transport(method, url, headers, body):
+            return next(statuses), _ok_response(_valid_hits())[1]
+
+        client, sleeps = self._client(transport)
+        hits = client.search("Mpro")
+        assert hits[0].pmid == "39106202"  # نجح بعد الضغط المؤقت
+        assert len(sleeps) == 2  # محاولتا تهدئة حصراً
+        assert 0.5 <= sleeps[0] <= 0.75  # أسّية ×1 + ارتجاج ≤ 0.25
+        assert 1.0 <= sleeps[1] <= 1.25  # أسّية ×2 + ارتجاج ≤ 0.25
+        assert client.stats().retries == 2 and client.stats().searches == 1
+
+    def test_429_exhausts_retries_with_honest_rate_limit_error(self):
+        def transport(method, url, headers, body):
+            return 429, b"{}"
+
+        client, sleeps = self._client(transport)
+        with pytest.raises(EvidenceError) as err:
+            client.search("Mpro")
+        assert "حد معدل" in str(err.value)  # يسمّي السبب صراحة
+        assert "PHARMA_SDL_SPARK_RETRIES" in err.value.message_en  # ويرشد للضبط
+        assert len(sleeps) == 2  # retries الافتراضي = 2
+        stats = client.stats()
+        assert stats.retries == 2 and stats.http_errors == 1 and stats.searches == 0
+
+    def test_network_error_is_immediate_without_retry(self):
+        def transport(method, url, headers, body):
+            raise OSError("connection refused")
+
+        client, sleeps = self._client(transport)
+        with pytest.raises(EvidenceError, match="غير قابل للوصول"):
+            client.search("Mpro")
+        assert sleeps == []  # الخادم الغائب لا يُعاد طلبه — فشل صادق فوري
+        assert client.stats().network_errors == 1
+
+    def test_non_retryable_status_fails_immediately(self):
+        def transport(method, url, headers, body):
+            return 404, b"{}"
+
+        client, sleeps = self._client(transport)
+        with pytest.raises(EvidenceError, match="404"):
+            client.search("Mpro")
+        assert sleeps == []  # 404 ليس ضغطاً مؤقتاً — لا معنى لتكراره
+        assert client.stats().http_errors == 1 and client.stats().retries == 0
+
+    def test_retries_zero_disables_retry(self):
+        statuses = iter([503, 200])
+
+        def transport(method, url, headers, body):
+            return next(statuses), b"{}"
+
+        client, sleeps = self._client(transport, retries=0)
+        with pytest.raises(EvidenceError, match="503"):
+            client.search("Mpro")
+        assert sleeps == []
+
+    def test_cache_hit_calls_transport_once_and_returns_copy(self):
+        calls = {"n": 0}
+
+        def transport(method, url, headers, body):
+            calls["n"] += 1
+            return _ok_response(_valid_hits())
+
+        client, _ = self._client(transport)
+        first = client.search("Mpro")
+        first.clear()  # تشويه النسخة المُعادة لا يسمّم المخزن
+        second = client.search("Mpro")
+        assert calls["n"] == 1
+        assert second[0].pmid == "39106202"
+        assert client.stats().cache_hits == 1 and client.stats().searches == 1
+
+    def test_cache_ttl_expiry_via_injected_clock(self):
+        calls = {"n": 0}
+
+        def transport(method, url, headers, body):
+            calls["n"] += 1
+            return _ok_response(_valid_hits())
+
+        # متتالية الساعة: كتابة عند t=0، ثم قراءة عند t=301 (منتهية)، ثم كتابة
+        times = iter([0.0, 301.0, 301.0])
+        client, _ = self._client(transport, cache_ttl_s=300.0, clock=lambda: next(times))
+        client.search("Mpro")  # يُكتب المخزن عند t=0
+        client.search("Mpro")  # القراءة عند t=301 — منتهية الصلاحية
+        assert calls["n"] == 2
+        assert client.stats().cache_hits == 0
+
+    def test_cache_within_ttl_served_without_transport(self):
+        calls = {"n": 0}
+
+        def transport(method, url, headers, body):
+            calls["n"] += 1
+            return _ok_response(_valid_hits())
+
+        times = iter([0.0, 299.0])  # كتابة عند t=0 ثم قراءة عند t=299 (صالحة)
+        client, _ = self._client(transport, cache_ttl_s=300.0, clock=lambda: next(times))
+        client.search("Mpro")
+        client.search("Mpro")  # 299 < 300 — لا تزال صالحة
+        assert calls["n"] == 1
+        assert client.stats().cache_hits == 1
+
+    def test_cache_disabled_at_zero_ttl(self):
+        calls = {"n": 0}
+
+        def transport(method, url, headers, body):
+            calls["n"] += 1
+            return _ok_response(_valid_hits())
+
+        client, _ = self._client(transport, cache_ttl_s=0.0)
+        client.search("Mpro")
+        client.search("Mpro")
+        assert calls["n"] == 2 and client.stats().cache_hits == 0
+
+    def test_refresh_bypasses_cache(self):
+        calls = {"n": 0}
+
+        def transport(method, url, headers, body):
+            calls["n"] += 1
+            return _ok_response(_valid_hits())
+
+        client, _ = self._client(transport)
+        client.search("Mpro")
+        client.search("Mpro", refresh=True)  # قراءة حية إجبارية
+        assert calls["n"] == 2
+
+    def test_metrics_counters_track_all_paths(self):
+        responses = iter(
+            [
+                _ok_response(_valid_hits()),  # نجاح
+                (200, json.dumps({"results": [{"title": "orphan"}]}).encode()),  # خرق عقد
+                (404, b"{}"),  # خطأ HTTP
+            ]
+        )
+
+        def transport(method, url, headers, body):
+            return next(responses)
+
+        client, _ = self._client(transport)
+        client.search("q1")  # نجاح (ويُخزَّن)
+        with pytest.raises(EvidenceError, match="pmid"):
+            client.search("q2")  # خرق عقد pmid
+        with pytest.raises(EvidenceError, match="404"):
+            client.search("q3")  # خطأ HTTP
+        stats = client.stats()
+        assert stats.searches == 1
+        assert stats.contract_errors == 1
+        assert stats.http_errors == 1
+        assert stats.cache_hits == 0
+
+    def test_settings_reject_out_of_range_retries(self, monkeypatch):
+        monkeypatch.setenv("PHARMA_SDL_SPARK_ENDPOINT", "http://x")
+        monkeypatch.setenv("PHARMA_SDL_SPARK_RETRIES", "7")
+        reset_settings()
+        from pharma_sdl.config import get_settings
+
+        with pytest.raises(ConfigError, match="RETRIES"):
+            get_settings()
+        reset_settings()
+
+    def test_settings_reject_negative_cache_ttl(self, monkeypatch):
+        monkeypatch.setenv("PHARMA_SDL_SPARK_ENDPOINT", "http://x")
+        monkeypatch.setenv("PHARMA_SDL_SPARK_CACHE_TTL_S", "-5")
+        reset_settings()
+        from pharma_sdl.config import get_settings
+
+        with pytest.raises(ConfigError, match="TTL"):
+            get_settings()
+        reset_settings()
+
+    def test_settings_accept_valid_resilience_values(self, monkeypatch):
+        monkeypatch.setenv("PHARMA_SDL_SPARK_ENDPOINT", "http://127.0.0.1:8080")
+        monkeypatch.setenv("PHARMA_SDL_SPARK_RETRIES", "3")
+        monkeypatch.setenv("PHARMA_SDL_SPARK_CACHE_TTL_S", "60")
+        reset_settings()
+        from pharma_sdl.config import get_settings
+
+        settings = get_settings()
+        assert settings.spark_retries == 3 and settings.spark_cache_ttl_s == 60.0
+        client = default_client()
+        assert client is not None
+        reset_settings()

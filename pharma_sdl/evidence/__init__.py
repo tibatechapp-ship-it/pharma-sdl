@@ -14,8 +14,11 @@ SHA-256 — والتحقق الكامل ضد المصدر الأصلي يتم ف
 from __future__ import annotations
 
 from .client import (
+    CACHE_MAX_ENTRIES,
     MAX_EVIDENCE_LIMIT,
+    RETRY_STATUSES,
     EvidenceHit,
+    EvidenceMetrics,
     EvidenceTransport,
     SparkEvidenceClient,
     default_client,
@@ -30,10 +33,13 @@ from .receipts import (
 )
 
 __all__ = [
+    "CACHE_MAX_ENTRIES",
     "EVIDENCE_SOURCE",
     "MAX_EVIDENCE_LIMIT",
     "MAX_QUOTE_CHARS",
+    "RETRY_STATUSES",
     "EvidenceHit",
+    "EvidenceMetrics",
     "EvidenceReceipt",
     "EvidenceTransport",
     "SparkEvidenceClient",

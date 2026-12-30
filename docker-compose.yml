@@ -25,6 +25,9 @@ services:
       # ── ADR-0019: طبقة الأدلة الأدبية — خادم SPARK قابل للحقن (فارغ = غياب معلن) ──
       PHARMA_SDL_SPARK_ENDPOINT: ${PHARMA_SDL_SPARK_ENDPOINT:-}
       PHARMA_SDL_SPARK_TOKEN: ${PHARMA_SDL_SPARK_TOKEN:-}
+      # ── ADR-0020: مرونة الجسر — إعادة محاولة الضغط المؤقت وتخزين مؤقت ──
+      PHARMA_SDL_SPARK_RETRIES: ${PHARMA_SDL_SPARK_RETRIES:-2}
+      PHARMA_SDL_SPARK_CACHE_TTL_S: ${PHARMA_SDL_SPARK_CACHE_TTL_S:-300}
       # ── P2/P16: المصادقة ووضع العرض والمهام الدائمة ──
       # مفاتيح API بصيغة id:key:role — فارغ = وضع مفتوح (development فقط!
       # الإنتاج يرفض الإقلاع بلا مفاتيح — بوابة create_app في P16).
@@ -59,6 +62,9 @@ services:
       PHARMA_SDL_BOLTZ2_ENDPOINT: ${PHARMA_SDL_BOLTZ2_ENDPOINT:-}
       PHARMA_SDL_SPARK_ENDPOINT: ${PHARMA_SDL_SPARK_ENDPOINT:-}
       PHARMA_SDL_SPARK_TOKEN: ${PHARMA_SDL_SPARK_TOKEN:-}
+      # ── ADR-0020: مرونة الجسر — إعادة محاولة الضغط المؤقت وتخزين مؤقت ──
+      PHARMA_SDL_SPARK_RETRIES: ${PHARMA_SDL_SPARK_RETRIES:-2}
+      PHARMA_SDL_SPARK_CACHE_TTL_S: ${PHARMA_SDL_SPARK_CACHE_TTL_S:-300}
       PHARMA_SDL_ENV: ${PHARMA_SDL_ENV:-development}
       PHARMA_SDL_API_KEYS: ${PHARMA_SDL_API_KEYS:-}
       PHARMA_SDL_DEMO_MODE: ${PHARMA_SDL_DEMO_MODE:-"0"}
