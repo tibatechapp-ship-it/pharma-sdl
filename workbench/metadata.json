@@ -1,0 +1,6 @@
+{
+  "name": "Pharma SDL",
+  "description": "منصة اكتشاف الأدوية API-First — محرك Ryko العلمي بإيصالات SHA-256، مدقق إيصالات محصّن، مختبر فرز ببوابة اعتماد بشرية، ومخطط وحزم تصليب إنتاجية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
