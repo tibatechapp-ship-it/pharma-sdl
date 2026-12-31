@@ -27,6 +27,7 @@ def isolated_platform(monkeypatch, tmp_path):
     deps._registry = None
     reset_job_store()
     yield
+    os.environ.pop("PHARMA_SDL_API_KEYS", None)
     reset_job_store()
     reset_settings()
     app_settings.cache_clear()

@@ -21,10 +21,12 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import sqlite3
 import uuid
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -92,7 +94,9 @@ class GatewayStore:
             con.executescript(_SCHEMA)
 
     def _connect(self) -> sqlite3.Connection:
-        con = sqlite3.connect(self.path, check_same_thread=False)
+        con = sqlite3.connect(self.path, timeout=10.0, check_same_thread=False)
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA busy_timeout=5000")
         con.row_factory = sqlite3.Row
         return con
 
@@ -108,40 +112,31 @@ class GatewayStore:
         )
 
     def create(self, idempotency_key: str, payload: dict) -> tuple[GatewayBatch, bool]:
-        """إنشاء أمر عمل — المفتاح نفسه يعيد الأمر الأصلي (created=False)."""
-        with self._connect() as con:
+        """إنشاء أمر عمل ذري خالٍ من TOCTOU — المفتاح نفسه يعيد الأمر الأصلي (created=False)."""
+        batch_id = f"gw-{uuid.uuid4().hex[:16]}"
+        now = _utcnow()
+        with closing(self._connect()) as con, con:
+            cur = con.execute(
+                "INSERT OR IGNORE INTO batches "
+                "(batch_id, idempotency_key, payload, status, results, error_ar, error_en, created_at, updated_at) "
+                "VALUES (?, ?, ?, 'pending', NULL, NULL, NULL, ?, ?)",
+                (batch_id, idempotency_key, json.dumps(payload, ensure_ascii=False), now, now),
+            )
+            created = cur.rowcount == 1
             row = con.execute(
                 "SELECT * FROM batches WHERE idempotency_key = ?", (idempotency_key,)
             ).fetchone()
-            if row is not None:
-                return self._to_batch(row), False
-            batch_id = f"gw-{uuid.uuid4().hex[:12]}"
-            now = _utcnow()
-            con.execute(
-                "INSERT INTO batches VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    batch_id,
-                    idempotency_key,
-                    json.dumps(payload, ensure_ascii=False),
-                    "pending",
-                    None,
-                    None,
-                    None,
-                    now,
-                    now,
-                ),
-            )
-        return GatewayBatch(batch_id=batch_id, status="pending", n_assays=len(payload.get("assays") or [])), True
+        return self._to_batch(row), created
 
     def get(self, batch_id: str) -> GatewayBatch | None:
-        with self._connect() as con:
+        with closing(self._connect()) as con:
             row = con.execute(
                 "SELECT * FROM batches WHERE batch_id = ?", (batch_id,)
             ).fetchone()
             return self._to_batch(row) if row is not None else None
 
     def list(self, status: str | None = None) -> list[GatewayBatch]:
-        with self._connect() as con:
+        with closing(self._connect()) as con:
             if status:
                 rows = con.execute(
                     "SELECT * FROM batches WHERE status = ? ORDER BY created_at", (status,)
@@ -151,12 +146,14 @@ class GatewayStore:
             return [self._to_batch(r) for r in rows]
 
     def _set_status(self, batch_id: str, status: str, *, results: str | None = None, error_ar: str | None = None, error_en: str | None = None) -> GatewayBatch:
-        with self._connect() as con:
-            con.execute(
+        with closing(self._connect()) as con, con:
+            cur = con.execute(
                 "UPDATE batches SET status = ?, results = ?, error_ar = ?, error_en = ?, updated_at = ?"
-                " WHERE batch_id = ?",
+                " WHERE batch_id = ? AND status NOT IN ('completed', 'failed')",
                 (status, results, error_ar, error_en, _utcnow(), batch_id),
             )
+            if cur.rowcount == 0:
+                raise ValueError(f"دفعة نهائية أو غير موجودة: {batch_id}")
         return self.get(batch_id)  # type: ignore[return-value]
 
     def start(self, batch_id: str) -> GatewayBatch:
@@ -188,6 +185,13 @@ def create_gateway_app(
         else (os.getenv("PHARMA_SDL_GATEWAY_PLATFORM_KEY") or None)
     )
     lab_key = lab_key if lab_key is not None else (os.getenv("PHARMA_SDL_GATEWAY_LAB_KEY") or None)
+    if os.getenv("PHARMA_SDL_ENV", "development").strip().lower() == "production" and (
+        not platform_key or not lab_key
+    ):
+        raise RuntimeError(
+            "PHARMA_SDL_ENV=production يفرض ضبط مفتاحَي البوابة معاً "
+            "(PHARMA_SDL_GATEWAY_PLATFORM_KEY وPHARMA_SDL_GATEWAY_LAB_KEY)"
+        )
     if store is None:
         from pharma_sdl.config import get_settings
 
@@ -204,10 +208,10 @@ def create_gateway_app(
                     detail="مصادقة البوابة مطلوبة: Authorization: Bearer <key> / gateway auth required",
                 )
             token = authorization.removeprefix("Bearer ").strip()
-            if token == expected:
+            if hmac.compare_digest(token, expected):
                 return
             other = lab_key if role == "platform" else platform_key
-            if other and token == other:
+            if other and hmac.compare_digest(token, other):
                 raise HTTPException(
                     status_code=403,
                     detail="مفتاح دور آخر — هذا المسار لدور مختلف / key belongs to the other role",
@@ -293,13 +297,25 @@ def create_gateway_app(
                     status_code=422, detail="رفع قائمة نتائج فارغة / empty results list"
                 )
             _validate_assays(body.results)
-            return store.upload_results(batch_id, body.results)
+            try:
+                return store.upload_results(batch_id, body.results)
+            except ValueError:
+                raise HTTPException(
+                    status_code=409,
+                    detail="أمر عمل نهائي — الرفع مرتين مرفوض / terminal work order",
+                )
         if body.error_ar or body.error_en:
-            return store.upload_failure(
-                batch_id,
-                body.error_ar or "فشل الفحص عند المختبر.",
-                body.error_en or "Assay failed at the bench.",
-            )
+            try:
+                return store.upload_failure(
+                    batch_id,
+                    body.error_ar or "فشل الفحص عند المختبر.",
+                    body.error_en or "Assay failed at the bench.",
+                )
+            except ValueError:
+                raise HTTPException(
+                    status_code=409,
+                    detail="أمر عمل نهائي — الرفع مرتين مرفوض / terminal work order",
+                )
         raise HTTPException(
             status_code=422,
             detail="بلا نتائج وبلا خطأ — لا شيء يُخزَّن / neither results nor error",

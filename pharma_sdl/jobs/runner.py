@@ -99,11 +99,16 @@ class SQLiteJobStore:
             return json.loads(payload)
         if kind.startswith("pydantic:"):
             _, module, qualname = kind.split(":", 2)
+            allowed = {
+                ("pharma_sdl.models", "ScreeningResult"),
+                ("pharma_sdl.models", "AssayResult"),
+                ("pharma_sdl.models", "JobInfo"),
+            }
+            if (module, qualname) not in allowed:
+                return None
             try:
                 mod = importlib.import_module(module)
-                target: Any = mod
-                for part in qualname.split("."):
-                    target = getattr(target, part)
+                target: Any = getattr(mod, qualname)
                 return target.model_validate_json(payload)
             except (ImportError, AttributeError, ValueError):
                 return None

@@ -386,9 +386,19 @@ def test_outbox_pending_after_interruption(tmp_path):
 # ── الـAPI فوق الخلفية النشطة ──
 
 
-@pytest.fixture(scope="module")
-def client():
-    return TestClient(create_app())
+@pytest.fixture
+def client(monkeypatch):
+    from pharma_sdl.api.deps import app_settings
+    from pharma_sdl.config import reset_settings
+
+    monkeypatch.delenv("PHARMA_SDL_API_KEYS", raising=False)
+    reset_settings()
+    app_settings.cache_clear()
+    try:
+        yield TestClient(create_app())
+    finally:
+        reset_settings()
+        app_settings.cache_clear()
 
 
 def test_api_backend_reports_simulation_honestly(client):

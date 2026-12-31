@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import json
 import random
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -129,6 +130,7 @@ class SparkEvidenceClient:
         self._cache_ttl_s = max(0.0, float(cache_ttl_s))
         self._sleep = sleep
         self._clock = clock
+        self._lock = threading.Lock()
         self._metrics = EvidenceMetrics()
         self._cache: dict[tuple[str, int], tuple[float, list[EvidenceHit]]] = {}
 
@@ -138,7 +140,12 @@ class SparkEvidenceClient:
 
     def stats(self) -> EvidenceMetrics:
         """قراءة العدادات — نسخة مستقلة عما داخل العميل."""
-        return EvidenceMetrics(**vars(self._metrics))
+        with self._lock:
+            return EvidenceMetrics(**vars(self._metrics))
+
+    def _inc(self, field: str) -> None:
+        with self._lock:
+            setattr(self._metrics, field, getattr(self._metrics, field) + 1)
 
     def stats_json(self) -> str:
         """لقطة العدادات كسطر JSON واحد — سجل مراقبة خفيف لبوابة القياس.
@@ -158,22 +165,24 @@ class SparkEvidenceClient:
     def _cache_get(self, key: tuple[str, int]) -> list[EvidenceHit] | None:
         if self._cache_ttl_s <= 0:
             return None
-        entry = self._cache.get(key)
-        if entry is None:
-            return None
-        stamp, hits = entry
-        if self._clock() - stamp >= self._cache_ttl_s:
-            self._cache.pop(key, None)  # منتهي الصلاحية — الإخلاء عند القراءة
-            return None
-        return hits
+        with self._lock:
+            entry = self._cache.get(key)
+            if entry is None:
+                return None
+            stamp, hits = entry
+            if self._clock() - stamp >= self._cache_ttl_s:
+                self._cache.pop(key, None)  # منتهي الصلاحية — الإخلاء عند القراءة
+                return None
+            return list(hits)
 
     def _cache_put(self, key: tuple[str, int], hits: list[EvidenceHit]) -> None:
         if self._cache_ttl_s <= 0:
             return
-        if len(self._cache) >= CACHE_MAX_ENTRIES:
-            self._cache.pop(next(iter(self._cache)))  # الأقدم إدخالاً يخرج
-        # نسخة مستقلة داخل المخزن — تشويه المستدعي لقائمته لا يسمّم الجسر
-        self._cache[key] = (self._clock(), list(hits))
+        with self._lock:
+            if len(self._cache) >= CACHE_MAX_ENTRIES:
+                self._cache.pop(next(iter(self._cache)))  # الأقدم إدخالاً يخرج
+            # نسخة مستقلة داخل المخزن — تشويه المستدعي لقائمته لا يسمّم الجسر
+            self._cache[key] = (self._clock(), list(hits))
 
     def _backoff_s(self, attempt: int) -> float:
         """تهدئة أسّية بارتجاح — عشوائية الارتجاج داخل نطاق معلن."""
@@ -186,13 +195,13 @@ class SparkEvidenceClient:
             try:
                 status, raw = self._transport("GET", url, headers, None)
             except Exception as exc:  # شبكة/مهلة/DNS — فشل صادق بلا تفاصيل توكن
-                self._metrics.network_errors += 1
+                self._inc("network_errors")
                 raise EvidenceError(
                     f"خادم الأدلة (SPARK) غير قابل للوصول: {type(exc).__name__}",
                     f"Evidence server (SPARK) unreachable: {type(exc).__name__}",
                 ) from exc
             if status in RETRY_STATUSES and attempt < attempts - 1:
-                self._metrics.retries += 1
+                self._inc("retries")
                 self._sleep(self._backoff_s(attempt))
                 continue
             return status, raw
@@ -230,7 +239,7 @@ class SparkEvidenceClient:
         if not refresh:
             cached = self._cache_get(key)
             if cached is not None:
-                self._metrics.cache_hits += 1
+                self._inc("cache_hits")
                 return list(cached)  # نسخة — العميل التالي لا يسمم المخزن
         from urllib.parse import quote
 
@@ -240,7 +249,7 @@ class SparkEvidenceClient:
             headers["Authorization"] = f"Bearer {self._token}"
         status, raw = self._fetch(url, headers)
         if status != 200:
-            self._metrics.http_errors += 1
+            self._inc("http_errors")
             if status == 429:
                 raise EvidenceError(
                     f"خادم الأدلة يطبّق حد معدل (429 بعد {self._retries} إعادة محاولة) — "
@@ -256,13 +265,13 @@ class SparkEvidenceClient:
         try:
             data = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            self._metrics.contract_errors += 1
+            self._inc("contract_errors")
             raise EvidenceError(
                 "استجابة خادم الأدلة ليست JSON سليماً — عقد مخرق",
                 "Evidence server response is not valid JSON — contract violated",
             ) from exc
         if not isinstance(data, dict) or not isinstance(data.get("results"), list):
-            self._metrics.contract_errors += 1
+            self._inc("contract_errors")
             raise EvidenceError(
                 "استجابة البحث بلا حقل results قائم — عقد /v1/search مخرق",
                 "Search response lacks a list 'results' field — /v1/search contract violated",
@@ -270,7 +279,7 @@ class SparkEvidenceClient:
         hits: list[EvidenceHit] = []
         for i, item in enumerate(data["results"]):
             if not isinstance(item, dict) or not str(item.get("pmid") or "").strip():
-                self._metrics.contract_errors += 1
+                self._inc("contract_errors")
                 raise EvidenceError(
                     f"نتيجة أدبية #{i} بلا pmid صالح — عقد مخرق",
                     f"Evidence hit #{i} lacks a valid pmid — contract violated",
@@ -280,7 +289,7 @@ class SparkEvidenceClient:
                 score = float(item.get("score") or 0.0)
             except (TypeError, ValueError) as exc:
                 # درجة غير رقمية تفسد الترتيب لو هُوّنت إلى صفر بصمت — رفض صادق
-                self._metrics.contract_errors += 1
+                self._inc("contract_errors")
                 raise EvidenceError(
                     f"نتيجة أدبية #{i} تحمل درجة غير رقمية ({item.get('score')!r}) — عقد مخرق",
                     f"Evidence hit #{i} carries a non-numeric score "
@@ -297,7 +306,7 @@ class SparkEvidenceClient:
                     doi=str(item.get("doi") or ""),
                 )
             )
-        self._metrics.searches += 1
+        self._inc("searches")
         self._cache_put(key, hits)
         return hits
 

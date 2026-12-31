@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from pharma_sdl.api.auth import Role, require_role
+from pharma_sdl.api.auth import Principal, Role, auth_enabled, require_role
 from pharma_sdl.api.deps import experiment_registry
 from pharma_sdl.api.schemas import ValidationRevokeIn, ValidationTransitionIn
 from pharma_sdl.experiments.registry import ExperimentRecord, ExperimentRegistry
@@ -20,6 +20,8 @@ from pharma_sdl.validation.gate import (
     promote,
     revoke,
 )
+
+_REQUIRE_ADMIN = Depends(require_role(Role.ADMIN))
 
 router = APIRouter(
     prefix="/experiments", tags=["experiments"], dependencies=[Depends(require_role(Role.VIEWER))]
@@ -74,9 +76,12 @@ def experiment_validation(experiment_id: str) -> ValidationCard:
 @router.post(
     "/{experiment_id}/validation/promote",
     response_model=ValidationCard,
-    dependencies=[Depends(require_role(Role.ADMIN))],
 )
-def promote_validation(experiment_id: str, body: ValidationTransitionIn) -> ValidationCard:
+def promote_validation(
+    experiment_id: str,
+    body: ValidationTransitionIn,
+    principal: Principal = _REQUIRE_ADMIN,
+) -> ValidationCard:
     """ترقية بشرية صريحة خطوة واحدة — admin حصراً، سبب ومُجيز إلزاميان.
 
     أخطاء البوابة (قفزة غير مشروعة 422، سبب مفقود 422) تصل كما هي عبر
@@ -85,11 +90,12 @@ def promote_validation(experiment_id: str, body: ValidationTransitionIn) -> Vali
     registry = experiment_registry()
     _load(registry, experiment_id)
     card = registry.validation_card_of(experiment_id)
+    actor = principal.key_id if auth_enabled() else body.actor
     promoted = promote(
         card,
         to=body.to,
         reason=body.reason,
-        actor=body.actor,
+        actor=actor,
         checks=body.checks,
         assay_ref=body.assay_ref,
         protocol=body.protocol,
@@ -102,14 +108,18 @@ def promote_validation(experiment_id: str, body: ValidationTransitionIn) -> Vali
 @router.post(
     "/{experiment_id}/validation/revoke",
     response_model=ValidationCard,
-    dependencies=[Depends(require_role(Role.ADMIN))],
 )
-def revoke_validation(experiment_id: str, body: ValidationRevokeIn) -> ValidationCard:
+def revoke_validation(
+    experiment_id: str,
+    body: ValidationRevokeIn,
+    principal: Principal = _REQUIRE_ADMIN,
+) -> ValidationCard:
     """تخفيض صريح إلى UNVALIDATED — موثق بلا محو (اكتشاف خطأ مثلاً)."""
     registry = experiment_registry()
     _load(registry, experiment_id)
     card = registry.validation_card_of(experiment_id)
-    revoked = revoke(card, reason=body.reason, actor=body.actor)
+    actor = principal.key_id if auth_enabled() else body.actor
+    revoked = revoke(card, reason=body.reason, actor=actor)
     registry.save_validation_card(experiment_id, revoked)
     return revoked
 

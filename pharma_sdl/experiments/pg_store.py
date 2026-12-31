@@ -239,10 +239,12 @@ class PostgresExperimentStore:
         return [ExperimentRecord.model_validate(r["payload"]) for r in rows]
 
     def lineage(self, experiment_id: str) -> list[ExperimentRecord]:
-        """سلسلة الأسلاف من الجذر إلى هذه التجربة — ذاكرة الحلقة تُقرأ كما كُتبت."""
+        """سلسلة الأسلاف من الجذر إلى هذه التجربة — محمية ضد الحلقات."""
         chain: list[ExperimentRecord] = []
+        seen: set[str] = set()
         current = self.get(experiment_id)
-        while current is not None:
+        while current is not None and current.experiment_id not in seen:
+            seen.add(current.experiment_id)
             chain.append(current)
             current = (
                 self.get(current.parent_experiment_id)

@@ -62,7 +62,9 @@ class PostgresJobStore:
         try:
             import psycopg
         except ImportError as exc:  # pragma: no cover — بيئة بلا extras «pg»
-            raise PlatformError(
+            from pharma_sdl.errors import StoreUnavailableError
+
+            raise StoreUnavailableError(
                 "خلفية postgres مطلوبة لكن psycopg غير مركَّب — ثبّتها بالأمر: "
                 "pip install 'pharma-sdl[pg]'",
                 "postgres backend requested but psycopg is not installed — "
@@ -137,11 +139,16 @@ class PostgresJobStore:
             return json.loads(raw)
         if kind.startswith("pydantic:"):
             _, module, qualname = kind.split(":", 2)
+            allowed = {
+                ("pharma_sdl.models", "ScreeningResult"),
+                ("pharma_sdl.models", "AssayResult"),
+                ("pharma_sdl.models", "JobInfo"),
+            }
+            if (module, qualname) not in allowed:
+                return None
             try:
                 mod = importlib.import_module(module)
-                target: Any = mod
-                for part in qualname.split("."):
-                    target = getattr(target, part)
+                target: Any = getattr(mod, qualname)
                 return target.model_validate_json(raw)
             except (ImportError, AttributeError, ValueError):
                 return None
@@ -192,6 +199,7 @@ class PostgresJobStore:
         return self._decode_result(row["result_kind"], row["result_payload"])
 
     def list(self, kind: str | None = None) -> list[JobInfo]:
+        self._cleanup()
         with self._connect() as conn:
             if kind is None:
                 rows = conn.execute("SELECT * FROM jobs ORDER BY created_at DESC").fetchall()
@@ -199,7 +207,6 @@ class PostgresJobStore:
                 rows = conn.execute(
                     "SELECT * FROM jobs WHERE kind = %s ORDER BY created_at DESC", (kind,)
                 ).fetchall()
-        self._cleanup()
         return [self._row_to_job(r) for r in rows]
 
     def stats(self) -> dict[str, int]:

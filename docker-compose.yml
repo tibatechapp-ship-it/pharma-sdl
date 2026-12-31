@@ -52,7 +52,10 @@ services:
     restart: unless-stopped
 
   api-pg:
-    build: .
+    build:
+      context: .
+      args:
+        INSTALL_PG: "1"
     image: pharma-sdl:${PHARMA_SDL_IMAGE_TAG:-0.23.1}
     profiles: ["pg"]
     ports:

@@ -342,7 +342,7 @@ if (typeof document !== "undefined") {
     var parsed;
     try { parsed = parseJsonPreservingNumbers(text); }
     catch (err) {
-      summary.innerHTML = '<span class="bad-text">إدخال JSON غير سليم: ' + String(err.message) + "</span>";
+      summary.innerHTML = '<span class="bad-text">إدخال JSON غير سليم: ' + escapeHtml(err.message) + "</span>";
       return;
     }
     var receipts = collectReceipts(parsed);
@@ -354,12 +354,12 @@ if (typeof document !== "undefined") {
     for (var k = 0; k < receipts.length; k++) {
       var res = verifyReceipt(receipts[k]);
       if (res.ok) good++;
-      rows += "<tr><td>" + receiptKind(receipts[k]) + "</td>" +
+      rows += "<tr><td>" + escapeHtml(receiptKind(receipts[k])) + "</td>" +
         '<td class="mono">' + (res.ok ? "سليم ✓" : "مُعدَّل ✗") + "</td>" +
-        '<td class="mono">' + res.stored.slice(0, 16) + "…</td>" +
-        '<td class="mono">' + res.computed.slice(0, 16) + "…</td></tr>";
-      details += "<details><summary>" + receiptKind(receipts[k]) + " — الصيغة القانونية المشتقة</summary><pre>" +
-        escapeHtml(res.canonical) + "\n\nsha256 = " + res.computed + "</pre></details>";
+        '<td class="mono">' + escapeHtml(String(res.stored).slice(0, 16)) + "…</td>" +
+        '<td class="mono">' + escapeHtml(String(res.computed).slice(0, 16)) + "…</td></tr>";
+      details += "<details><summary>" + escapeHtml(receiptKind(receipts[k])) + " — الصيغة القانونية المشتقة</summary><pre>" +
+        escapeHtml(res.canonical) + "\n\nsha256 = " + escapeHtml(res.computed) + "</pre></details>";
     }
     var verdict = good === receipts.length
       ? '<span class="ok-text">✅ ' + good + " من " + receipts.length + " إيصالات سليمة — الحقول تطابق البصمات حرفياً</span>"
@@ -371,7 +371,12 @@ if (typeof document !== "undefined") {
     card.style.display = "";
   }
   function escapeHtml(s) {
-    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
   el("verifyBtn").addEventListener("click", function () { runVerify(el("input").value); });
   el("clearBtn").addEventListener("click", function () {

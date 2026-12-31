@@ -19,8 +19,10 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 from dataclasses import dataclass
 from enum import Enum
+from functools import lru_cache
 
 from fastapi import Header
 
@@ -73,13 +75,18 @@ def parse_api_keys(raw: str) -> dict[str, Principal]:
         chunk = chunk.strip()
         if not chunk:
             continue
-        parts = chunk.split(":")
-        if len(parts) != 3 or not parts[0].strip() or not parts[1].strip():
+        if chunk.count(":") < 2:
             raise ValidationError(
                 "مفتاح API مشوه — الصيغة المطلوبة: id:key:role (id,key,role غير فارغة)",
                 "Malformed API key — expected id:key:role with non-empty parts",
             )
-        key_id, secret, role_raw = parts
+        key_id, rest = chunk.split(":", 1)
+        secret, role_raw = rest.rsplit(":", 1)
+        if not key_id.strip() or not secret.strip():
+            raise ValidationError(
+                "مفتاح API مشوه — الصيغة المطلوبة: id:key:role (id,key,role غير فارغة)",
+                "Malformed API key — expected id:key:role with non-empty parts",
+            )
         try:
             role = Role(role_raw.strip().lower())
         except ValueError as exc:
@@ -94,6 +101,11 @@ def parse_api_keys(raw: str) -> dict[str, Principal]:
             )
         principals[digest] = Principal(key_id=key_id.strip(), role=role)
     return principals
+
+
+@lru_cache(maxsize=8)
+def _cached_api_keys(raw: str) -> tuple[tuple[str, Principal], ...]:
+    return tuple(parse_api_keys(raw).items())
 
 
 def auth_enabled() -> bool:
@@ -115,7 +127,11 @@ def resolve_principal(x_api_key: str | None) -> Principal:
             "ترويسة X-API-Key مفقودة — المصادقة مفعلة على هذه النسخة",
             "X-API-Key header missing — authentication is enforced on this deployment",
         )
-    principal = parse_api_keys(raw).get(hash_key(x_api_key))
+    candidate = hash_key(x_api_key)
+    principal: Principal | None = None
+    for stored_digest, entry in _cached_api_keys(raw):
+        if hmac.compare_digest(candidate, stored_digest):
+            principal = entry
     if principal is None:
         raise UnauthorizedError(
             "مفتاح API غير معروف — راسل مشغّل المنصة للحصول على مفتاح بدور مناسب",

@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from pharma_sdl.models import utcnow_iso
 from pharma_sdl.validation.gate import ValidationCard, ValidationState
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS experiments (
@@ -78,16 +78,21 @@ class ExperimentRecord(BaseModel):
 
 def code_version() -> str:
     """git commit القصير للمستودع — أو قيمة بيئة صريحة، أو 'unknown' بصدق."""
-    env = subprocess.run(
-        ["git", "rev-parse", "--short", "HEAD"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if env.returncode == 0 and env.stdout.strip():
-        return env.stdout.strip()
     import os
+
+    try:
+        env = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=5,
+        )
+        if env.returncode == 0 and env.stdout.strip():
+            return env.stdout.strip()
+    except (FileNotFoundError, OSError, subprocess.SubprocessError):
+        pass
 
     return os.getenv("PHARMA_SDL_CODE_VERSION", "unknown")
 
@@ -261,10 +266,12 @@ class ExperimentRegistry:
         return [ExperimentRecord.model_validate_json(r["payload"]) for r in rows]
 
     def lineage(self, experiment_id: str) -> list[ExperimentRecord]:
-        """سلسلة الأسلاف من الجذر إلى هذه التجربة — ذاكرة الحلقة تُقرأ كما كُتبت."""
+        """سلسلة الأسلاف من الجذر إلى هذه التجربة — محمية ضد الحلقات."""
         chain: list[ExperimentRecord] = []
+        seen: set[str] = set()
         current = self.get(experiment_id)
-        while current is not None:
+        while current is not None and current.experiment_id not in seen:
+            seen.add(current.experiment_id)
             chain.append(current)
             current = (
                 self.get(current.parent_experiment_id)

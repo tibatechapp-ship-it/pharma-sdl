@@ -90,6 +90,7 @@ packages = [
     "pharma_sdl.lab.instruments",
     "pharma_sdl.loop",
     "pharma_sdl.reporting",
+    "pharma_sdl.ryko",
     "pharma_sdl.screening",
     "pharma_sdl.targets",
     "pharma_sdl.validation",

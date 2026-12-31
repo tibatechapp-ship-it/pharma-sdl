@@ -10,14 +10,17 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# الاعتماديات أولاً — طبقة كاش مستقرة (تبني أسرع عند تغيير الكود فقط)
+# الاعتماديات أولاً — طبقة كاش مستقرة (تفعيل INSTALL_PG=1 يضيف psycopg لخدمة api-pg)
+ARG INSTALL_PG=0
 COPY requirements.txt ./
-RUN pip install -r requirements.txt
+RUN pip install -r requirements.txt \
+    && if [ "$INSTALL_PG" = "1" ]; then pip install "psycopg[binary]==3.3.11"; fi
 
 # الكود والأصول المُتحقق منها (مستقبلات PDBQT + بيانات العرض)
 COPY core/ ./core/
 COPY pharma_sdl/ ./pharma_sdl/
 COPY data/ ./data/
+COPY deploy/ ./deploy/
 COPY app.py ./
 
 # مستخدم تشغيل غير root + ملكية مجلد البيانات الدائم (الأحجام المركبة ترثها)
