@@ -1,13 +1,14 @@
 {
   "name": "pharma-lab-desktop",
-  "version": "1.0.0",
+  "version": "0.23.1",
   "description": "Pharma Lab — تطبيق سطح المكتب",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "build:win": "electron-builder --win --x64",
     "build:linux": "electron-builder --linux --x64",
-    "build:mac": "electron-builder --mac --x64"
+    "build:mac": "electron-builder --mac --x64",
+    "prepare:assets": "python3 gen_files.py"
   },
   "build": {
     "appId": "com.tibatechapp.pharmalab",
@@ -19,8 +20,8 @@
       "main.js",
       "preload.js",
       "index.html",
-      "app/**/*",
-      "core/**/*",
+      "files.json",
+      "staged/**/*",
       "static/**/*"
     ],
     "win": {
