@@ -144,7 +144,7 @@ def test_published_metrics_within_plausible_ranges():
 @pytest.fixture(autouse=True)
 def isolated_platform(monkeypatch, tmp_path):
     """منصة معزولة لكل اختبار — سجل وطابور على قواعد مؤقتة."""
-    
+
     from pharma_sdl.api import deps
     from pharma_sdl.api.deps import app_settings
     from pharma_sdl.config import reset_settings
