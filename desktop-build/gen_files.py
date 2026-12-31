@@ -134,6 +134,11 @@ def sync_version() -> str:
 
 
 def main() -> int:
+    # طرفية ويندوز الافتراضية cp1252 لا ترمّز العربية — أُعيد التهيئة إلى UTF-8
+    # كي لا تنهار خطوة التجهيز في CI على windows (درس v0.24.1).
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     stage()
     failures = boot_import_gate()
     if failures:
