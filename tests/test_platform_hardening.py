@@ -401,3 +401,53 @@ def test_ryko_version_matches_pyproject():
     assert RYKO_VERSION == version, (
         f"انجراف نسخة Ryko: {RYKO_VERSION} ≠ pyproject {version}"
     )
+
+
+# ── 6) عقود قناة سطح المكتب — دروس وسم v0.24.0 ─────────────
+
+
+def test_desktop_package_version_matches_pyproject():
+    """انجراف فعلي أوقعناه في v0.24.0: رُقّيت كل أسطح الإصدار إلا
+    desktop-build/package.json (بقي 0.23.2) — المولّد كان سيزامنه في CI،
+    لكن الالتزام النظيف يمنع القراءة المحلية الخادعة، والحارس يمنع
+    تكرار السهو في كل ترقية قادمة (قاعدة: الترقية على كل الأسطح).
+    """
+    import json
+    import tomllib
+
+    version = tomllib.loads(
+        (REPO / "pyproject.toml").read_text(encoding="utf-8")
+    )["project"]["version"]
+    pkg = json.loads(
+        (REPO / "desktop-build" / "package.json").read_text(encoding="utf-8")
+    )
+    assert pkg["version"] == version, (
+        f"انجراف نسخة سطح المكتب: package.json {pkg['version']} ≠ pyproject {version}"
+    )
+
+
+def test_desktop_generator_survives_cp1252_stdio():
+    """درس وسم v0.24.0 الأول: بناء Windows انهار (UnicodeEncodeError)
+    بعد نجاح كل المنطق — رسائل المولّد عربية والطرفية هناك cp1252.
+    الحارس يشغّل المولّد الحقيقي تحت الترميز نفسه (بلا PYTHONUTF8)
+    ويرفض الانهيار — إصلاح reconfigure الذاتي لا يعود يغادر بصمت."""
+    import os
+    import subprocess
+    import sys
+
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"}
+    env["PYTHONIOENCODING"] = "cp1252"
+    result = subprocess.run(  # noqa: PLW1510 — الفشل هو موضوع الاختبار نفسه
+        [sys.executable, "gen_files.py"],
+        cwd=REPO / "desktop-build",
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert result.returncode == 0, (
+        f"المولّد انهار تحت cp1252:\n{result.stderr}"
+    )
+    assert "staged OK" in result.stdout, (
+        f"مخرجات المولّد غريبة (لا سطر النجاح):\n{result.stdout}"
+    )

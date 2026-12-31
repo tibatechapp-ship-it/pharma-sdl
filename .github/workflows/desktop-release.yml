@@ -45,6 +45,10 @@ jobs:
       - name: Stage application tree + generate files map (boot-import gate)
         working-directory: desktop-build
         shell: bash
+        # PYTHONUTF8: رسائل السكربت عربية وWindows يطبع بـcp1252 —
+        # طبقة سير فوق إصلاح السكربت الذاتي (sys.stdout.reconfigure).
+        env:
+          PYTHONUTF8: "1"
         run: python gen_files.py
 
       - name: Build

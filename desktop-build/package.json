@@ -1,6 +1,6 @@
 {
   "name": "pharma-lab-desktop",
-  "version": "0.23.2",
+  "version": "0.24.0",
   "description": "Pharma Lab — تطبيق سطح المكتب",
   "main": "main.js",
   "scripts": {

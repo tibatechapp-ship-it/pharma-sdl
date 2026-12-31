@@ -159,7 +159,7 @@ curl -s "localhost:8000/api/v1/screening/runs/<job_id>/report?lang=ar"
 
 | المؤشر | القيمة | المصدر |
 |---|---|---|
-| الاختبارات | **977 ناجحاً** على CI (بيئة كاملة مع extras pg) | الشارة الحية — يُحدّثها CI من التشغيل الفعلي |
+| الاختبارات | **982 ناجحاً** على CI (بيئة كاملة مع extras pg) | الشارة الحية — يُحدّثها CI من التشغيل الفعلي |
 | Lint | ruff نظيف — 0 ملاحظة على 224 ملفاً | `ruff check .` |
 | CI | Tests ✓ + Platform ✓ + Security ✓ + Pages ✓ + Desktop ✓ — شارة حية من التشغيل الفعلي | [.github/workflows](.github/workflows/) |
 | الإقلاع الآمن | بورت/حدود/خلفية تخزين غير صالحة = رفض إقلاع مُعلَّل | `Settings.validate()` (ADR-0016) |

@@ -133,12 +133,22 @@ def sync_version() -> str:
     return version
 
 
-def main() -> int:
-    # طرفية ويندوز الافتراضية cp1252 لا ترمّز العربية — أُعيد التهيئة إلى UTF-8
-    # كي لا تنهار خطوة التجهيز في CI على windows (درس v0.24.1).
+def _force_utf8_stdio() -> None:
+    """طرفية ويندوز الافتراضية cp1252 لا ترمّز العربية — رسائل هذا
+    السكربت عربية والبناء ينهار كاملاً بـUnicodeEncodeError بعد نجاح
+    كل المنطق فعلياً (درس أول وسم v0.24.0: بوابة الإقلاع خضراء ثم
+    print عربية تُسقط windows). ترميز قياسي واحد عبر المنصات — بلا
+    اعتماد على إعداد الطرفية."""
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):  # تدفقات مخصصة في الاختبارات
+                pass
+
+
+def main() -> int:
+    _force_utf8_stdio()
     stage()
     failures = boot_import_gate()
     if failures:
