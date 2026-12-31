@@ -393,6 +393,30 @@ def _pdf_stream_text(pdf: bytes) -> str:
     return b"".join(chunks).decode("latin-1", "ignore")
 
 
+# لقطة محتوى PDF (v0.23.1) — بصمة مجاري المحتوى المفكوكة للوثيقة المرجعية.
+# الحتمية مضمونة بتقييد الإصدارات في requirements (reportlab 5.2.0) وخط
+# Tajawal المشحون وrandom_state=42 في النموذج — تحققت عبر عمليتين منفصلتين.
+# لو انكسرت اللقطة بعد ترقية معتمدية بوعي (تغيير تخطيط/خط): حدّث القيمة
+# هنا بقرار موثق في الالتزام — لا تعطّل الاختبار.
+PDF_SNAPSHOT_SHA256 = "672e4260b132db8e6a8c9eb56c7a3c93d19bcb487b6c369f9c941c7a5b470d40"
+
+
+def test_pdf_report_content_snapshot(library, model):
+    """لقطة محتوى (v0.23.1): اتجاه RTL والخط والجداول لا تنزلق بصمت.
+
+    أي انزلاق في نصوص الوثيقة أو ترتيبها أو تشكيلها العربية يغيّر بصمة
+    مجاري المحتوى فيُكشف هنا فوراً — حماية أعلى من «الوثيقة أكبر/أصغر».
+    """
+    import hashlib
+
+    res = run_pipeline(library, dose_mg=300, source="اختبار", model=model)
+    pdf = build_pdf_report(res, evidence_receipts=_evidence_stored())
+    if pdf is None:
+        pytest.skip("reportlab غير متوفّر")
+    fingerprint = hashlib.sha256(_pdf_stream_text(pdf).encode("latin-1")).hexdigest()
+    assert fingerprint == PDF_SNAPSHOT_SHA256
+
+
 def test_pdf_report_carries_full_digest_appendix(library, model):
     """v0.23.0: ملحق البصمات الكاملة داخل PDF — البصمة (64 حرفاً) تُطبع كاملة.
 

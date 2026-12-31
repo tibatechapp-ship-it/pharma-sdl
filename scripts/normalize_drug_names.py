@@ -133,16 +133,19 @@ def normalize_drug_mentions(content):
         content, n = re.subn(pattern, inn, content, flags=re.IGNORECASE)
         changes += n
 
-    # 4. أول Brand → INN (Brand)
+    # 4. أول Brand → INN (Brand)، وكل Brand مجردة بعدها → INN فقط
+    # (نمط «المجرد» نفسه في الفرعين: يتجاوز ما داخل الأقواس «INN (Brand)»
+    # وما يسبقه قوس فتح — وإلا التهم التحويلُ الشامل الاسمَ التجاري داخل
+    # القوسين فانهار أول ذكر صحيح إلى «INN (INN)» — إصلاح v0.23.1)
     for inn, brand in DRUG_PAIRS.items():
+        bare = rf'(?<![(\[])\b{brand}\b(?!\s*\()'
         if inn in seen:
-            # ظهر بالفعل — حوّل كل Brand إلى INN
-            content, n = re.subn(rf'\b{brand}\b', inn, content)
+            # ظهر بالفعل بصيغة صحيحة — كل Brand مجردة تصبح INN
+            content, n = re.subn(bare, inn, content)
             changes += n
         else:
-            # أول ذكر — حوّل Brand إلى INN (Brand)
-            pattern = rf'(?<![(\[])\b{brand}\b(?!\s*\()'
-            match = re.search(pattern, content)
+            # أول ذكر — Brand المجردة الأولى تصبح INN (Brand)
+            match = re.search(bare, content)
             if match:
                 content = (
                     content[:match.start()]
@@ -151,6 +154,9 @@ def normalize_drug_mentions(content):
                 )
                 changes += 1
                 seen.add(inn)
+                # وما تبقى من Brand مجردة بعد أول ذكر → INN فقط
+                content, n = re.subn(bare, inn, content)
+                changes += n
 
     return content, changes
 

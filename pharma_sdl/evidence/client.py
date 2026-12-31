@@ -140,6 +140,15 @@ class SparkEvidenceClient:
         """قراءة العدادات — نسخة مستقلة عما داخل العميل."""
         return EvidenceMetrics(**vars(self._metrics))
 
+    def stats_json(self) -> str:
+        """لقطة العدادات كسطر JSON واحد — سجل مراقبة خفيف لبوابة القياس.
+
+        العدادات نفسها عبر stats()؛ وهذا التمثيل جاهز للسجلات وتجميع
+        تجربة القياس (ADR-0020): سطر واحد قابل للإلحاق، حتمي الترتيب
+        (مفاتيح مرتبة)، وبلا هويات ولا محتوى استعلامات.
+        """
+        return json.dumps(vars(self.stats()), sort_keys=True)
+
     def available(self) -> bool:
         """الطبقة مهيأة؟ — الغياب حالة معلنة يستدعيها المستدعي بصدق."""
         return bool(self._base)

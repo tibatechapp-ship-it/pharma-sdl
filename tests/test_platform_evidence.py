@@ -407,6 +407,28 @@ class TestResilience:
         assert stats.http_errors == 1
         assert stats.cache_hits == 0
 
+    def test_stats_json_is_one_ordered_line_of_six_counters(self):
+        """سجل المراقبة (v0.23.1): سطر JSON واحد — مفاتيح مرتبة حتمية،
+        بلا هويات ولا محتوى استعلامات."""
+        import json as _json
+
+        client, _ = self._client(lambda *a: _ok_response(_valid_hits()))
+        client.search("Mpro")
+        line = client.stats_json()
+        assert "\n" not in line  # سطر واحد قابل للإلحاق
+        parsed = _json.loads(line)
+        assert parsed["searches"] == 1
+        assert set(parsed) == {
+            "searches",
+            "cache_hits",
+            "retries",
+            "http_errors",
+            "network_errors",
+            "contract_errors",
+        }
+        # ترتيب المفاتيح حتمي (sort_keys) — نفس السطر في كل تشغيل
+        assert line == client.stats_json()
+
     def test_settings_reject_out_of_range_retries(self, monkeypatch):
         monkeypatch.setenv("PHARMA_SDL_SPARK_ENDPOINT", "http://x")
         monkeypatch.setenv("PHARMA_SDL_SPARK_RETRIES", "7")
