@@ -13,12 +13,18 @@ from pharma_sdl.api.app import create_app
 
 @pytest.fixture(autouse=True)
 def isolated_platform(monkeypatch, tmp_path):
-    """منصة معزولة لكل اختبار — سجل وطابور على قواعد مؤقتة."""
+    """منصة معزولة لكل اختبار — سجل وطابور على قواعد مؤقتة.
+
+    _auth() تضبط مفاتيح API مباشرة في os.environ — لذلك نلتقط قيمتها
+    قبل الاختبار ونستعيدها بعده: تسريبها يقلب مصادفة المنصة على كل من
+    يجري بعدنا في نفس العملية (درس تسجيل lab_bridge في قائمة platform).
+    """
     from pharma_sdl.api import deps
     from pharma_sdl.api.deps import app_settings
     from pharma_sdl.config import reset_settings
     from pharma_sdl.jobs import reset_job_store
 
+    saved_keys = os.environ.get("PHARMA_SDL_API_KEYS")
     monkeypatch.setenv("PHARMA_SDL_EXPERIMENTS_DB", str(tmp_path / "exp.sqlite3"))
     monkeypatch.setenv("PHARMA_SDL_JOBS_DB", str(tmp_path / "jobs.sqlite3"))
     monkeypatch.setenv("PHARMA_SDL_STORE", "sqlite")
@@ -31,6 +37,10 @@ def isolated_platform(monkeypatch, tmp_path):
     reset_settings()
     app_settings.cache_clear()
     deps._registry = None
+    if saved_keys is None:
+        os.environ.pop("PHARMA_SDL_API_KEYS", None)
+    else:
+        os.environ["PHARMA_SDL_API_KEYS"] = saved_keys
 
 
 def _auth(keys: str = "viewer-1:vk-viewer:viewer,scientist-1:sk-sci:scientist"):
