@@ -7,8 +7,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from pharma_sdl.api.auth import Role, require_role
 from pharma_sdl.api.schemas import RykoCatalogOut, RykoComputeIn, RykoReceiptOut
 from pharma_sdl.ryko import get_engine
 from pharma_sdl.ryko.errors import RykoInputError, RykoUnknownOpError
@@ -16,7 +17,11 @@ from pharma_sdl.ryko.errors import RykoInputError, RykoUnknownOpError
 router = APIRouter(tags=["ryko"])
 
 
-@router.get("/ryko/catalog", response_model=RykoCatalogOut)
+@router.get(
+    "/ryko/catalog",
+    response_model=RykoCatalogOut,
+    dependencies=[Depends(require_role(Role.VIEWER))],
+)
 def ryko_catalog() -> RykoCatalogOut:
     """الكتالوج المعلن — الواجهة العلمية قبل أي حساب."""
     engine = get_engine()
@@ -29,7 +34,11 @@ def ryko_catalog() -> RykoCatalogOut:
     )
 
 
-@router.post("/ryko/compute", response_model=RykoReceiptOut)
+@router.post(
+    "/ryko/compute",
+    response_model=RykoReceiptOut,
+    dependencies=[Depends(require_role(Role.SCIENTIST))],
+)
 def ryko_compute(body: RykoComputeIn) -> RykoReceiptOut:
     """حساب عملية — الناتج إيصال: قيمة + معادلة + مصدر + افتراضات + بصمة."""
     try:

@@ -76,6 +76,10 @@ def create_app() -> FastAPI:
             "اضبط PHARMA_SDL_API_KEYS بصيغة id:key:role (مفصولة بفواصل) "
             "أو أعد PHARMA_SDL_ENV=development للتطوير المحلي حصراً"
         )
+    if settings.api_keys.strip():
+        from pharma_sdl.api.auth import parse_api_keys
+
+        parse_api_keys(settings.api_keys)
     app = FastAPI(
         title="Pharma SDL Platform API",
         version=__version__,
