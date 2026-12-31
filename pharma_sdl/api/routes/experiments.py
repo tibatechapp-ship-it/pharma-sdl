@@ -21,6 +21,8 @@ from pharma_sdl.validation.gate import (
     revoke,
 )
 
+_REQUIRE_ADMIN = Depends(require_role(Role.ADMIN))
+
 router = APIRouter(
     prefix="/experiments", tags=["experiments"], dependencies=[Depends(require_role(Role.VIEWER))]
 )
@@ -78,7 +80,7 @@ def experiment_validation(experiment_id: str) -> ValidationCard:
 def promote_validation(
     experiment_id: str,
     body: ValidationTransitionIn,
-    principal: Principal = Depends(require_role(Role.ADMIN)),
+    principal: Principal = _REQUIRE_ADMIN,
 ) -> ValidationCard:
     """ترقية بشرية صريحة خطوة واحدة — admin حصراً، سبب ومُجيز إلزاميان.
 
@@ -110,7 +112,7 @@ def promote_validation(
 def revoke_validation(
     experiment_id: str,
     body: ValidationRevokeIn,
-    principal: Principal = Depends(require_role(Role.ADMIN)),
+    principal: Principal = _REQUIRE_ADMIN,
 ) -> ValidationCard:
     """تخفيض صريح إلى UNVALIDATED — موثق بلا محو (اكتشاف خطأ مثلاً)."""
     registry = experiment_registry()

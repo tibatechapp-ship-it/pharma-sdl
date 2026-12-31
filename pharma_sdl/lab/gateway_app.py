@@ -185,12 +185,13 @@ def create_gateway_app(
         else (os.getenv("PHARMA_SDL_GATEWAY_PLATFORM_KEY") or None)
     )
     lab_key = lab_key if lab_key is not None else (os.getenv("PHARMA_SDL_GATEWAY_LAB_KEY") or None)
-    if os.getenv("PHARMA_SDL_ENV", "development").strip().lower() == "production":
-        if not platform_key or not lab_key:
-            raise RuntimeError(
-                "PHARMA_SDL_ENV=production يفرض ضبط مفتاحَي البوابة معاً "
-                "(PHARMA_SDL_GATEWAY_PLATFORM_KEY وPHARMA_SDL_GATEWAY_LAB_KEY)"
-            )
+    if os.getenv("PHARMA_SDL_ENV", "development").strip().lower() == "production" and (
+        not platform_key or not lab_key
+    ):
+        raise RuntimeError(
+            "PHARMA_SDL_ENV=production يفرض ضبط مفتاحَي البوابة معاً "
+            "(PHARMA_SDL_GATEWAY_PLATFORM_KEY وPHARMA_SDL_GATEWAY_LAB_KEY)"
+        )
     if store is None:
         from pharma_sdl.config import get_settings
 
