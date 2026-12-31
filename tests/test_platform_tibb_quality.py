@@ -144,8 +144,7 @@ def test_published_metrics_within_plausible_ranges():
 @pytest.fixture(autouse=True)
 def isolated_platform(monkeypatch, tmp_path):
     """منصة معزولة لكل اختبار — سجل وطابور على قواعد مؤقتة."""
-    import os
-
+    
     from pharma_sdl.api import deps
     from pharma_sdl.api.deps import app_settings
     from pharma_sdl.config import reset_settings
@@ -154,8 +153,9 @@ def isolated_platform(monkeypatch, tmp_path):
     monkeypatch.setenv("PHARMA_SDL_EXPERIMENTS_DB", str(tmp_path / "exp.sqlite3"))
     monkeypatch.setenv("PHARMA_SDL_JOBS_DB", str(tmp_path / "jobs.sqlite3"))
     monkeypatch.setenv("PHARMA_SDL_STORE", "sqlite")
-    os.environ["PHARMA_SDL_API_KEYS"] = (
-        "viewer-1:vk-viewer:viewer,scientist-1:sk-sci:scientist"
+    monkeypatch.setenv(
+        "PHARMA_SDL_API_KEYS",
+        "viewer-1:vk-viewer:viewer,scientist-1:sk-sci:scientist",
     )
     reset_settings()
     app_settings.cache_clear()
