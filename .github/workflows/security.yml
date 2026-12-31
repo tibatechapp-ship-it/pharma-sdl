@@ -51,4 +51,11 @@ jobs:
       - name: Audit pinned dependencies
         run: |
           python -m pip install --upgrade pip pip-audit
-          pip-audit -r requirements.txt -r requirements-dev.txt
+          # كتم موثق (واحد حصراً): GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940
+          # (pillow، ImageMath): أثر توافر فقط (لا سرية ولا سلامة)، في وحدة
+          # لا يصلها مسار المنصة (reportlab يستخدم pillow لصور التضمين
+          # وحدنا نستخدم الخطوط والجداول)، وكل الإصدارات المنشورة حتى
+          # 13.0.0 مصابة — لا يوجد مصلح للترقية إليه أصلاً.
+          # ⚠️ أزل هذا الكتم فور صدور إصدار pillow مصلح (تحديث 2026-12-31).
+          pip-audit -r requirements.txt -r requirements-dev.txt \
+            --ignore-vuln GHSA-rr9w-vmjp-9cg9
