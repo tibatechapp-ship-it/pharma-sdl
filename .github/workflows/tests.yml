@@ -57,6 +57,36 @@ jobs:
           path: htmlcov/
           retention-days: 7
 
+  wheel-smoke:
+    name: Wheel install smoke (clean venv)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      # درس v0.23.1: العجلة سقطت منها pharma_sdl.ryko فلم يقلع الـAPI
+      # بعد pip install — والاختبارات من جذر المستودع لا ترى ذلك أبداً.
+      - name: Build wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel --outdir dist
+
+      - name: Install wheel into a clean venv (source tree never on path)
+        run: |
+          python -m venv /tmp/smoke
+          /tmp/smoke/bin/pip install dist/*.whl httpx
+
+      - name: Boot smoke — health + ryko catalog from site-packages
+        run: /tmp/smoke/bin/python tools/wheel_smoke.py
+
   badge:
     name: Dynamic test badge
     runs-on: ubuntu-latest
