@@ -34,14 +34,18 @@ jobs:
         working-directory: desktop-build
         run: npm install
 
-      - name: Copy project files
+      - name: Setup Python (staging generator)
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # درس v0.23.1: النسخ اليدوي (core/*.py فقط) وخريطة files اليدوية
+      # أنتجا حزمًا لا تقلع — التجهيز الآن من شجرة المستودع الحقيقية
+      # مع بوابة استيرادات إقلاع تفشل قبل البناء لا عند المستخدم.
+      - name: Stage application tree + generate files map (boot-import gate)
         working-directory: desktop-build
         shell: bash
-        run: |
-          mkdir -p app core static
-          cp -f ../app.py app/ || true
-          cp -f ../core/*.py core/ || true
-          cp -f ../static/*.png static/ || true
+        run: python gen_files.py
 
       - name: Build
         working-directory: desktop-build
