@@ -56,6 +56,33 @@ def test_production_without_keys_refuses_to_boot(monkeypatch, _reset_env, tmp_pa
         create_app()
 
 
+def test_production_refuses_default_pg_password(monkeypatch, _reset_env):
+    """مراجعة شاملة (2026-12-31): كلمة مرور التطوير الافتراضية لا تمر للإنتاج.
+
+    compose يمرر الافتراضي إذا لم يضبط المشغّل POSTGRES_PASSWORD — بوابة
+    الإقلاع (Settings.validate) ترفضها في الإنتاج صراحة كرفضها المفاتيح الغائبة.
+    """
+    from pharma_sdl.config import ConfigError, get_settings, reset_settings
+
+    monkeypatch.setenv("PHARMA_SDL_ENV", "production")
+    monkeypatch.setenv("PHARMA_SDL_STORE", "postgres")
+    monkeypatch.setenv(
+        "PHARMA_SDL_PG_DSN",
+        "postgresql://pharma:pharma-local-change-me@postgres:5432/pharma_sdl",
+    )
+    reset_settings()
+    with pytest.raises(ConfigError, match="pharma-local-change-me"):
+        get_settings()
+    reset_settings()
+    # وبكلمة مرور حقيقية: الإعداد يعبر (الرفض للحالة الافتراضية حصراً)
+    monkeypatch.setenv(
+        "PHARMA_SDL_PG_DSN",
+        "postgresql://pharma:a-real-secret-2026@postgres:5432/pharma_sdl",
+    )
+    assert get_settings().pg_dsn is not None
+    reset_settings()
+
+
 def test_production_with_keys_boots_and_enforces(monkeypatch, _reset_env, tmp_path):
     monkeypatch.setenv("PHARMA_SDL_ENV", "production")
     monkeypatch.setenv(

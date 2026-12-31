@@ -1,4 +1,15 @@
--- Pharma SDL — PostgreSQL Schema v2 (Production Hardened)
+-- Pharma SDL — PostgreSQL Schema v2 (مسودة غير موصولة — Production Hardened)
+--
+-- ⚠️ حدّ صدق معلن (مراجعة شاملة 2026-12-31): هذا الملف **مسودة تصميم
+-- غير موصولة بالتنفيذ** — لا مخزن على المنصة ينفّذه، ولا أداة ترحيل
+-- تديره. المصدر الملزم للمخطط الفعلي هو DDL ذاتي التثبيت داخل
+-- pharma_sdl/experiments/pg_store.py و pharma_sdl/jobs/pg_store.py
+-- (مخطط v1: CREATE TABLE IF NOT EXISTS عند الإقلاع).
+--
+-- توصيل هذه المسودة بالمخازن (استبدال DDL الداخلي أو بناء مسار ترحيل
+-- من v1 إلى v2) قرار معماري معلق — يجب أن يقرر عبر ADR مع اختبارات
+-- pgserver تقارن الأعمدة بين المسودة والمخازن، لا دمجاً صامتاً. حتى
+-- ذلك الحين لا يُعد هذا الملف جزءاً من السلوك المنتشر بأي صورة.
 CREATE TABLE IF NOT EXISTS schema_migrations (
     version      INTEGER PRIMARY KEY,
     description  TEXT NOT NULL,

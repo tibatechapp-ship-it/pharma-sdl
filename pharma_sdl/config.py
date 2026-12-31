@@ -260,6 +260,16 @@ class Settings:
                 "PHARMA_SDL_STORE=postgres requires an explicit PHARMA_SDL_PG_DSN — "
                 "no silent upgrade, no claimed storage without a service (ADR-0008)",
             )
+        if self.env == "production" and self.pg_dsn and "pharma-local-change-me" in self.pg_dsn:
+            # مراجعة شاملة (2026-12-31): كلمة المرور الافتراضية للتطوير المحلي
+            # كانت تمر إلى الإنتاج إن لم يضبط المشغّل POSTGRES_PASSWORD — بوابة
+            # الإقلاع ترفضها في الإنتاج صراحة (نفس منطق رفض المفاتيح الغائبة).
+            raise ConfigError(
+                "PHARMA_SDL_PG_DSN في الإنتاج يحمل كلمة مرور التطوير الافتراضية "
+                "(pharma-local-change-me) — اضبط POSTGRES_PASSWORD قبل الإقلاع",
+                "PHARMA_SDL_PG_DSN in production carries the default development "
+                "password (pharma-local-change-me) — set POSTGRES_PASSWORD before boot",
+            )
         if self.lims_timeout_s <= 0 or self.lims_poll_interval_s <= 0 or self.lims_max_polls < 1:
             raise ConfigError(
                 "إعدادات LIMS يجب أن تكون موجبة "

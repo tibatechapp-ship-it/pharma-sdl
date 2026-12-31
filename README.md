@@ -17,7 +17,7 @@
   <a href=".github/workflows/platform.yml"><img src="https://github.com/tibatechapp-ship-it/pharma-sdl/actions/workflows/platform.yml/badge.svg" alt="Platform API"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white" alt="Python 3.11 | 3.12">
-  <img src="https://img.shields.io/badge/API-v0.23.2-009688?logo=fastapi&logoColor=white" alt="إصدار المنصة 0.23.2 — واجهة API مبنية بFastAPI">
+  <img src="https://img.shields.io/badge/API-v0.24.0-009688?logo=fastapi&logoColor=white" alt="إصدار المنصة 0.24.0 — واجهة API مبنية بFastAPI">
 </p>
 
 **Pharma SDL** من إنتاج **Vixona Technologies** — استوديو هندسة ذكاء اصطناعي. للاستفسار التجاري أو التكامل أو الدعم: [vixonasupport@gmail.com](mailto:vixonasupport@gmail.com?subject=%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%D8%A9%20Pharma%20SDL).
@@ -127,6 +127,7 @@ curl -s "localhost:8000/api/v1/screening/runs/<job_id>/report?lang=ar"
 | مرونة | v0.23.0 | مرونة تشغيلية للجسر (إعادة محاولة بتهدئة أسّية + تخزين مؤقت TTL + عدادات) + [صفحة تحقق علنية](docs/verify.html) في المتصفح + فحص أسرار وتدقيق اعتماديات في CI | [ADR-0020](docs/adr/ADR-0020-evidence-resilience-public-verify.md) |
 | تحصين | v0.23.1 | فرز التغطية كشف خللين منطقيين في تنسيق أسماء الأدوية وأصلحهما + لقطة محتوى PDF + سجل مقاييس JSON | [CHANGELOG](CHANGELOG.md) |
 | أمن | v0.23.2 | تصليب P0/P1 من مراجعة خارجية: إصلاح XSS في صفحة التحقق + RBAC لمسارات Ryko + قائمة بيضاء للـdeserialization + قفل خيطي للعميل الأدبي + مخطط PostgreSQL v2 + إصلاح تسرب بيئة الاختبارات | [CHANGELOG](CHANGELOG.md) |
+| توزيع | v0.24.0 | بوابة wheel-smoke في CI (بناء عجلة وتثبيت نظيف وإقلاع فعلي) + إصلاح قناة سطح المكتب (توليد آلي من الشجرة بدل خريطة يدوية) + رفض كلمة مرور PG الافتراضية في الإنتاج + تصحيح ادعاء مخطط v2 غير الموصول | [CHANGELOG](CHANGELOG.md) |
 
 ---
 
@@ -158,11 +159,11 @@ curl -s "localhost:8000/api/v1/screening/runs/<job_id>/report?lang=ar"
 
 | المؤشر | القيمة | المصدر |
 |---|---|---|
-| الاختبارات | **926 ناجحاً** على CI (بيئة كاملة مع extras pg) | الشارة الحية — يُحدّثها CI من التشغيل الفعلي |
-| Lint | ruff نظيف — 0 ملاحظة على 334 ملفاً | `ruff check .` |
-| CI | Tests ✓ + Platform ✓ + Pages ✓ — شارة حية من التشغيل الفعلي | [.github/workflows](.github/workflows/) |
+| الاختبارات | **977 ناجحاً** على CI (بيئة كاملة مع extras pg) | الشارة الحية — يُحدّثها CI من التشغيل الفعلي |
+| Lint | ruff نظيف — 0 ملاحظة على 224 ملفاً | `ruff check .` |
+| CI | Tests ✓ + Platform ✓ + Security ✓ + Pages ✓ + Desktop ✓ — شارة حية من التشغيل الفعلي | [.github/workflows](.github/workflows/) |
 | الإقلاع الآمن | بورت/حدود/خلفية تخزين غير صالحة = رفض إقلاع مُعلَّل | `Settings.validate()` (ADR-0016) |
-| الإنتاج | `PHARMA_SDL_ENV=production` بلا مفاتيح = لا إقلاع | `create_app()` |
+| الإنتاج | `PHARMA_SDL_ENV=production` بلا مفاتيح = لا إقلاع، وDSN بكلمة مرور التطوير = رفض | `create_app()` |
 
 ---
 

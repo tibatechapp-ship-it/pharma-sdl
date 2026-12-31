@@ -17,3 +17,5 @@ data/redocking/*.cif
 
 # أثر التثبيت المحلي القابل للتعديل (pip install -e .) — لا يُلتزم
 *.egg-info/
+build/
+dist/
